@@ -98,6 +98,18 @@ test('бронь с тестовой оплатой проходит до ном
 
 // ---------- каркас: шапка, вкладки, подвал ----------
 
+test('со страниц нет ссылок на другие сайты', async ({ page }) => {
+  for (const path of ['/', '/offer.html', '/privacy.html', '/contacts.html']) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const outside = await page.evaluate(() =>
+      [...document.querySelectorAll('a[href]')]
+        .map((a) => a.href)
+        .filter((href) => new URL(href).origin !== location.origin),
+    );
+    expect(outside, `ссылки наружу на ${path}`).toEqual([]);
+  }
+});
+
 test('на компьютере вкладки в шапке, нижней панели нет', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/', { waitUntil: 'networkidle' });
