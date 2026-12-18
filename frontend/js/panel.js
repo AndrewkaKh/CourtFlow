@@ -40,8 +40,12 @@ function soonList(S, store, visible) {
     <i style="background:${COURT_COLORS[courtKind(c)]}"></i><span class="sn">${store.name(c)}</span><span class="sm">${store.meta(c).slice(0, 2).join(', ')}, ${rub(store.price(c, S.day, h))}</span><span class="stime">${hh(h)}</span></button></li>`).join('')}</ul>`;
 }
 
+// Статус оплаты — метка в цветах платформы: ждёт оплаты — жёлтая, идёт проверка — синяя, оплачено — зелёная.
+const PAY_STATUS = { pay: ['warn', 'Ждёт оплаты'], waiting: ['live', 'Проверяем оплату'], done: ['ok', 'Оплачено'] };
+const payTag = (step) => (PAY_STATUS[step] ? `<span class="tag ${PAY_STATUS[step][0]}">${PAY_STATUS[step][1]}</span>` : '');
+
 function summary(c, S, store, amount) {
-  return `<dl class="card"><dt>Корт</dt><dd>${store.name(c)}</dd><dt>Дата</dt><dd>${dayLong(store.dates[S.day], S.day)}</dd><dt>Время</dt><dd>${hh(S.slot)}–${hh(S.slot + 1)}</dd><dt>${S.step === 'done' ? 'Оплачено' : 'К оплате'}</dt><dd>${rub(amount)}</dd></dl>`;
+  return `<dl class="card"><dt>Корт</dt><dd>${store.name(c)}</dd><dt>Дата</dt><dd>${dayLong(store.dates[S.day], S.day)}</dd><dt>Время</dt><dd>${hh(S.slot)}–${hh(S.slot + 1)}</dd><dt>${S.step === 'done' ? 'Сумма' : 'К оплате'}</dt><dd>${rub(amount)}</dd>${PAY_STATUS[S.step] ? `<dt>Статус</dt><dd>${payTag(S.step)}</dd>` : ''}</dl>`;
 }
 
 export function renderPanel(S, store, { visible, config }) {
@@ -57,6 +61,7 @@ export function renderPanel(S, store, { visible, config }) {
 
   if (S.step === 'form') {
     return `${head}<form class="form" id="bookingForm" novalidate>
+      <h2 class="step-title">Контакты</h2>
       ${summary(c, S, store, store.price(c, S.day, S.slot))}
       ${errorBox(S.error)}
       <div class="field"><label for="f-name">Имя</label><input id="f-name" name="name" autocomplete="name" required minlength="2" value="${esc(S.contact.name)}"></div>
@@ -72,7 +77,7 @@ export function renderPanel(S, store, { visible, config }) {
   if (S.step === 'pay') {
     const b = S.booking;
     const yk = config.payment_mode === 'yookassa';
-    return `${head}<div class="block"><h2 style="font-size:var(--fs-num-l)">Оплата</h2>
+    return `${head}<div class="block"><h2 class="step-title">Оплата</h2>
       ${summary(c, S, store, b.amount)}
       <p class="info">Слот закреплён за вами ещё <span class="timer" id="holdTimer">${S.holdLeft || ''}</span>. ${yk
         ? 'Откроется тестовая страница ЮKassa, деньги не спишутся.'
@@ -83,13 +88,13 @@ export function renderPanel(S, store, { visible, config }) {
   }
 
   if (S.step === 'waiting') {
-    return `${head}<div class="block"><p class="loading"><span class="spin"></span>Проверяем оплату в ЮKassa</p>${errorBox(S.error)}</div>`;
+    return `${head}<div class="block"><h2 class="step-title">Оплата</h2>${summary(c, S, store, S.booking.amount)}<p class="loading" role="status"><span class="spin"></span>Проверяем оплату в ЮKassa</p>${errorBox(S.error)}</div>`;
   }
 
   if (S.step === 'done') {
-    return `${head}<div class="block" role="status"><div class="done-mark"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" style="stroke:var(--on-ball)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    return `${head}<div class="block" role="status"><div class="done-mark"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <h2>Корт забронирован</h2><p class="muted">Покажите номер брони на ресепшене. Слот уже занят на карте.</p>
-      <dl class="card"><dt>Номер брони</dt><dd>${esc(S.booking.code)}</dd></dl>
+      <dl class="card code"><dt>Номер брони</dt><dd>${esc(S.booking.code)}</dd></dl>
       ${summary(c, S, store, S.booking.amount)}</div>
       <div class="block"><button class="btn primary wide" data-act="again">Забронировать ещё</button></div>`;
   }
