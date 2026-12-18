@@ -9,7 +9,7 @@ const PAGES = [
   { name: 'privacy', path: '/privacy.html', ready: 'h1' },
   { name: 'contacts', path: '/contacts.html', ready: 'h1' },
 ];
-const WIDTHS = [320, 390, 1280];
+const WIDTHS = [320, 360, 390, 1280];
 
 /** Собирает ошибки консоли и необработанные исключения страницы. */
 function watchErrors(page) {
