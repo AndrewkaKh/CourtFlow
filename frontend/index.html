@@ -26,15 +26,17 @@
 </header>
 <div class="app">
   <div class="filters">
+    <div class="dayrow" id="days" role="group" aria-label="День"></div>
+    <div class="filters-row">
     <div class="seg" id="seg" role="group" aria-label="Вид спорта">
       <button class="chip" data-type="all" aria-pressed="true">Все</button>
       <button class="chip" data-type="padel" aria-pressed="false">Падел</button>
       <button class="chip" data-type="tennis" aria-pressed="false">Теннис</button>
     </div>
-    <div class="dayrow" id="days" role="group" aria-label="День"></div>
     <label class="time" id="timeWrap"><span>Свободно в</span>
       <select id="hour" aria-label="Время начала"></select>
     </label>
+    </div>
     <p class="count" id="count" aria-live="polite"></p>
   </div>
 

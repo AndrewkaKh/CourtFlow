@@ -86,12 +86,14 @@ test('бронь с тестовой оплатой проходит до ном
 
   await page.locator('[data-act="mock-pay"]').waitFor();
   await expect(page.locator('#holdTimer')).toHaveText(/^\d{1,2}:\d{2}$/);
+  await expect(page.locator('#panel .tag.warn')).toHaveText('Ждёт оплаты');
   await shot(page, 'flow-pay-1280');
   await page.locator('[data-act="mock-pay"]').click();
 
   await page.locator('.done-mark').waitFor();
   await expect(page.locator('#panel')).toContainText('Корт забронирован');
   await expect(page.locator('#panel')).toContainText(/CF-\d{4}/);
+  await expect(page.locator('#panel .tag.ok')).toHaveText('Оплачено');
   await shot(page, 'flow-done-1280');
   expect(errors, 'ошибки в консоли').toEqual([]);
 });
@@ -129,6 +131,48 @@ test('кнопки, чипы и поля не ниже 44 px', async ({ page }) 
   );
   expect(low).toEqual([]);
 });
+
+for (const width of [320, 360, 390]) {
+  test(`телефон ${width} px: дни нажимаются, на шагах брони всё нажимаемое не меньше 44 px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto('/');
+    await page.waitForSelector('.court');
+
+    // Чипы дней не перекрыты соседними фильтрами: в середине каждого видимого чипа — он сам.
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll('#days .chip')]
+        .map((c) => ({ c, r: c.getBoundingClientRect() }))
+        .filter(({ r }) => r.right <= innerWidth)
+        .filter(({ c, r }) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== c)
+        .map(({ c }) => c.textContent),
+    );
+    expect(covered).toEqual([]);
+
+    // Ссылки внутри предложения (согласие в форме) не считаем: нажимается вся строка с галочкой.
+    const small = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('a, button, select, label.check')]
+          .filter((e) => e.getClientRects().length && !e.closest('svg') && !e.matches('.check a'))
+          .map((e) => ({ e, r: e.getBoundingClientRect() }))
+          .filter(({ r }) => r.width < 44 || r.height < 44)
+          .map(({ e, r }) => `${e.className || e.id || e.tagName}: ${Math.round(r.width)}×${Math.round(r.height)}`),
+      );
+    expect(await small(), 'главная').toEqual([]);
+
+    await page.locator('#days .chip').nth(1).click();
+    await page.locator('.handle').click();
+    await page.locator('[data-act="pick"]').first().click();
+    await expect(page.locator('[data-act="to-form"]')).toBeVisible();
+    expect(await small(), 'выбор времени').toEqual([]);
+    // Салатовая кнопка на экране одна.
+    await expect(page.locator('#panel .btn.primary')).toHaveCount(1);
+
+    await page.locator('[data-act="to-form"]').click();
+    await expect(page.locator('#f-name')).toBeVisible();
+    expect(await small(), 'форма').toEqual([]);
+    await expect(page.locator('#panel .btn.primary')).toHaveCount(1);
+  });
+}
 
 test('со страниц нет ссылок на другие сайты', async ({ page }) => {
   for (const path of ['/', '/offer.html', '/privacy.html', '/contacts.html']) {
