@@ -9,7 +9,8 @@ export const ZONE_FRAMES = {
 };
 
 export const courtKind = (c) => (c.type === 'padel' ? 'padel' : c.surface);
-export const COURT_COLORS = { padel: '#2F72E4', hard: '#1E4C9E', clay: '#D5764C' };
+// Цвета покрытий — токены из css/tokens-local.css.
+export const COURT_COLORS = { padel: 'var(--padel)', hard: 'var(--hard)', clay: 'var(--clay)' };
 
 function courtLines(c) {
   const { x, y, w, h } = c.shape;
@@ -78,7 +79,7 @@ ${parking(552, 1210)}
 <rect class="f-floor" x="85" y="1370" width="174" height="415"/>
 <rect class="f-floor" x="265" y="1370" width="726" height="358"/>
 <rect class="f-water" x="96" y="1556" width="150" height="218"/>
-<path d="M96 1556q9-12 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M96 1556q9-12 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0" fill="none" style="stroke:var(--map-text-on-color)" stroke-width="3"/>
 <text class="m-small" x="171" y="1670" style="font-size:15px">Бассейн 25 м</text>
 <rect class="f-floor" x="345" y="1750" width="535" height="120"/>
 <text class="m-small" x="612" y="1815" style="font-size:15px">Тренажёрный зал, 3 этаж</text>

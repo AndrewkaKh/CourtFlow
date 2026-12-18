@@ -20,6 +20,17 @@ function watchErrors(page) {
   return errors;
 }
 
+/** Собирает адреса чужих серверов, к которым обратилась страница. */
+function watchExternal(page) {
+  const hosts = new Set();
+  const own = new URL(test.info().project.use.baseURL).host;
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.protocol.startsWith('http') && url.host !== own) hosts.add(url.host);
+  });
+  return hosts;
+}
+
 const shot = (page, name) => page.screenshot({ path: `test-results/screens/${name}.png` });
 
 test('/health отвечает ok', async ({ request }) => {
@@ -33,6 +44,7 @@ for (const p of PAGES) {
     test(`${p.name}, ${width} px: открывается, без ошибок и горизонтальной прокрутки`, async ({ page }) => {
       await page.setViewportSize({ width, height: width < 800 ? 700 : 800 });
       const errors = watchErrors(page);
+      const external = watchExternal(page);
       const response = await page.goto(p.path, { waitUntil: 'networkidle' });
       expect(response.status()).toBe(200);
       await page.locator(p.ready).first().waitFor();
@@ -44,6 +56,7 @@ for (const p of PAGES) {
       }));
       expect(scrollWidth, 'страница не шире экрана').toBeLessThanOrEqual(innerWidth);
       expect(errors, 'ошибки в консоли').toEqual([]);
+      expect([...external], 'запросы к чужим серверам (шрифты и стили лежат на сайте)').toEqual([]);
     });
   }
 }
