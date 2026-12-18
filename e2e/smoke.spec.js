@@ -7,6 +7,7 @@ const PAGES = [
   { name: 'admin', path: '/admin/', ready: 'main, form, body' },
   { name: 'offer', path: '/offer.html', ready: 'h1' },
   { name: 'privacy', path: '/privacy.html', ready: 'h1' },
+  { name: 'contacts', path: '/contacts.html', ready: 'h1' },
 ];
 const WIDTHS = [320, 390, 1280];
 
@@ -93,4 +94,62 @@ test('бронь с тестовой оплатой проходит до ном
   await expect(page.locator('#panel')).toContainText(/CF-\d{4}/);
   await shot(page, 'flow-done-1280');
   expect(errors, 'ошибки в консоли').toEqual([]);
+});
+
+// ---------- каркас: шапка, вкладки, подвал ----------
+
+test('на компьютере вкладки в шапке, нижней панели нет', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('header.top .toptabs a[aria-current="page"]')).toHaveText('Корты');
+  await expect(page.locator('.tabbar')).toBeHidden();
+  await expect(page.locator('.app > .foot')).toBeVisible();
+  await expect(page.locator('.app > .foot a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
+});
+
+test('на телефоне вкладки внизу; раскрытая шторка брони закрывает их', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('.court').first().waitFor();
+  const tabbar = page.locator('.tabbar');
+  await expect(tabbar).toBeVisible();
+  await expect(page.locator('header.top .toptabs')).toBeHidden();
+  await expect(tabbar.locator('a[aria-current="page"]')).toHaveText('Корты');
+
+  // Что находится в середине нижней панели: сама панель или шторка поверх неё.
+  const onTop = () =>
+    page.evaluate(() => {
+      const r = document.querySelector('.tabbar').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2);
+      return el.closest('.tabbar') ? 'tabbar' : el.closest('#panel') ? 'panel' : 'other';
+    });
+  // Свёрнутая шторка стоит над панелью вкладок и не перекрывает её.
+  expect(await onTop()).toBe('tabbar');
+  const gap = await page.evaluate(
+    () =>
+      document.querySelector('.tabbar').getBoundingClientRect().top -
+      document.getElementById('panel').getBoundingClientRect().bottom,
+  );
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+
+  await page.locator('#panel .handle').click();
+  await expect(page.locator('#panel')).not.toHaveClass(/collapsed/);
+  await expect.poll(onTop).toBe('panel');
+  // Подвал на телефоне — в конце шторки.
+  await expect(page.locator('#panel .foot-sheet a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
+
+  await page.locator('#panel .handle').click();
+  await expect.poll(onTop).toBe('tabbar');
+});
+
+test('страницы документов: шапка, подвал и нижняя панель не закрывают текст', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/offer.html', { waitUntil: 'networkidle' });
+  await expect(page.locator('header.top .logo')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const clear = await page.evaluate(() => {
+    const links = document.querySelector('.page .foot-links').getBoundingClientRect();
+    return document.querySelector('.tabbar').getBoundingClientRect().top - links.bottom;
+  });
+  expect(clear, 'ссылки подвала видны над нижней панелью').toBeGreaterThanOrEqual(0);
 });

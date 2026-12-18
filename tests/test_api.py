@@ -108,7 +108,7 @@ def test_past_and_far_dates_rejected(client):
 
 def test_frontend_served(client):
     r = client.get("/")
-    assert r.status_code == 200 and "CourtFlow" in r.text
+    assert r.status_code == 200 and "Tennis.ru" in r.text and 'class="tabbar"' in r.text
     # Браузер должен перепроверять js/css после обновления сайта, а не брать старые из кэша
     assert client.get("/js/api.js").headers["cache-control"] == "no-cache"
 
