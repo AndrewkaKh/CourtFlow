@@ -4,13 +4,19 @@
 Защита от двойной брони — на уровне базы: частичный уникальный индекс
 не даёт создать две активные брони (pending или paid) на один корт и час.
 """
+
 from __future__ import annotations
+
+from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
 
+# Соединение, которое отдаёт строки словарями: row["status"].
+Conn = psycopg.Connection[dict[str, Any]]
 
-def connect(database_url: str) -> psycopg.Connection:
+
+def connect(database_url: str) -> Conn:
     # autocommit: каждое выражение — отдельная транзакция, как было с SQLite.
     # Время в сессии — UTC, чтобы timestamptz читались одинаково на любом сервере.
     return psycopg.connect(

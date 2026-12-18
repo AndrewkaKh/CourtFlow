@@ -1,4 +1,5 @@
 """Справочник кортов и тарифов из data/courts.json."""
+
 from __future__ import annotations
 
 import json
@@ -24,7 +25,7 @@ class Catalog:
         peak_hours = self.raw["peak"]["weekends" if day.weekday() >= 5 else "weekdays"]
         return tariff["peak"] if hour in peak_hours else tariff["base"]
 
-    def with_pricing(self, tariffs: dict, peak: dict) -> "Catalog":
+    def with_pricing(self, tariffs: dict, peak: dict) -> Catalog:
         """Копия справочника с другими тарифами и часами пика."""
         return replace(self, raw={**self.raw, "tariffs": tariffs, "peak": peak})
 

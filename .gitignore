@@ -6,3 +6,8 @@ __pycache__/
 var/
 .idea/
 .vscode/
+node_modules/
+test-results/
+playwright-report/
+.mypy_cache/
+.ruff_cache/

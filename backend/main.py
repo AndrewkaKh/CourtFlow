@@ -1,13 +1,15 @@
 """Сборка приложения: API + статика фронтенда."""
+
 from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, Request
+import psycopg
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from .config import Settings, load_settings
 from . import pricing
+from .config import Settings, load_settings
 from .courts import load_catalog
 from .db import connect
 from .payments import make_provider
@@ -33,12 +35,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_router)
     app.include_router(admin_router)
 
+    @app.get("/health", include_in_schema=False)
+    def health(response: Response):
+        """Жив ли сайт: сервер отвечает и база доступна. Для проверок после запуска и мониторинга."""
+        try:
+            conn = connect(settings.database_url)
+            try:
+                conn.execute("SELECT 1")
+            finally:
+                conn.close()
+        except psycopg.Error:
+            response.status_code = 503
+            return {"status": "unavailable", "version": settings.app_version}
+        return {"status": "ok", "version": settings.app_version}
+
     @app.middleware("http")
     async def revalidate_static(request: Request, call_next):
         response = await call_next(request)
         if not request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
+
     # Статика подключается последней, чтобы не перекрывать /api.
     app.mount("/", StaticFiles(directory=settings.frontend_dir, html=True), name="frontend")
     return app

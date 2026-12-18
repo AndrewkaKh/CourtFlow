@@ -1,4 +1,5 @@
 """Миграции откатываются до пустой базы и применяются снова."""
+
 import psycopg
 from alembic import command
 

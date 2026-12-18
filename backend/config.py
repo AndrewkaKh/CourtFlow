@@ -1,4 +1,5 @@
 """Настройки приложения из переменных окружения и файла .env в корне проекта."""
+
 from __future__ import annotations
 
 import os
@@ -38,6 +39,7 @@ class Settings:
     yookassa_secret_key: str
     metrika_id: str
     admin_password: str  # пусто — админка выключена
+    app_version: str  # что отвечает /health; в образе — номер коммита
 
 
 def load_settings(**overrides) -> Settings:
@@ -64,6 +66,7 @@ def load_settings(**overrides) -> Settings:
         yookassa_secret_key=secret,
         metrika_id=env("METRIKA_ID", ""),
         admin_password=env("ADMIN_PASSWORD", ""),
+        app_version=env("APP_VERSION", "dev"),
     )
     values.update(overrides)
-    return Settings(**values)
+    return Settings(**values)  # type: ignore[arg-type]

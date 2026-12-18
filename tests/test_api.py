@@ -1,6 +1,7 @@
 """Проверка основного сценария брони и защиты от двойной брони.
 Запуск: docker compose up -d db, затем python -m pytest
 """
+
 from datetime import timedelta
 
 import pytest
@@ -18,8 +19,14 @@ def future_slot(client):
 
 
 def booking_body(day, hour, **extra):
-    body = {"court_id": "padel-12", "date": day, "hour": hour, "name": "Катя",
-            "phone": "+7 900 000-00-00", "consent": True}
+    body = {
+        "court_id": "padel-12",
+        "date": day,
+        "hour": hour,
+        "name": "Катя",
+        "phone": "+7 900 000-00-00",
+        "consent": True,
+    }
     body.update(extra)
     return body
 
@@ -66,6 +73,7 @@ def test_expired_hold_releases_slot(client):
     b = client.post("/api/bookings", json=booking_body(day, hour)).json()
     # Сдвигаем срок удержания в прошлое
     from backend.db import connect
+
     conn = connect(client.app.state.settings.database_url)
     conn.execute("UPDATE bookings SET hold_until='2000-01-01T00:00:00+00:00' WHERE id=%s", (b["id"],))
     conn.close()
@@ -73,12 +81,15 @@ def test_expired_hold_releases_slot(client):
     assert client.post("/api/bookings", json=booking_body(day, hour)).status_code == 201
 
 
-@pytest.mark.parametrize("patch,status", [
-    ({"consent": False}, 422),
-    ({"phone": "123"}, 422),
-    ({"court_id": "padel-99"}, 422),
-    ({"hour": 3}, 422),
-])
+@pytest.mark.parametrize(
+    "patch,status",
+    [
+        ({"consent": False}, 422),
+        ({"phone": "123"}, 422),
+        ({"court_id": "padel-99"}, 422),
+        ({"hour": 3}, 422),
+    ],
+)
 def test_validation(client, patch, status):
     day, hour = future_slot(client)
     assert client.post("/api/bookings", json={**booking_body(day, hour), **patch}).status_code == status
@@ -87,6 +98,7 @@ def test_validation(client, patch, status):
 def test_past_and_far_dates_rejected(client):
     avail = client.get("/api/availability", params={"days": 1}).json()
     from datetime import date
+
     today = date.fromisoformat(avail["today"])
     yesterday = (today - timedelta(days=1)).isoformat()
     far = (today + timedelta(days=60)).isoformat()
@@ -128,7 +140,10 @@ def test_admin_disabled_without_password(client):
 def test_admin_requires_login(admin):
     assert admin.get("/api/admin/pricing").status_code == 401
     assert admin.post("/api/admin/login", json={"password": "wrong"}).status_code == 401
-    assert admin.put("/api/admin/pricing", json={"tariffs": {}, "peak": {"weekdays": [], "weekends": []}}).status_code == 401
+    assert (
+        admin.put("/api/admin/pricing", json={"tariffs": {}, "peak": {"weekdays": [], "weekends": []}}).status_code
+        == 401
+    )
     admin.cookies.set("cf_admin", "9999999999.forged", path="/api/admin")
     assert admin.get("/api/admin/pricing").status_code == 401
 
@@ -159,15 +174,18 @@ def test_admin_changes_prices(admin, clean_db):
     assert admin.get("/api/courts").json()["tariffs"] == r["defaults"]["tariffs"]
 
 
-@pytest.mark.parametrize("patch", [
-    lambda b: b["tariffs"].pop("clay"),
-    lambda b: b["tariffs"].update(grass={"base": 1, "peak": 1}),
-    lambda b: b["tariffs"]["padel"].update(base=0),
-    lambda b: b["tariffs"]["padel"].update(peak=1_000_000),
-    lambda b: b["peak"].update(weekdays=[3]),
-    lambda b: b["peak"].update(weekends=[23]),
-    lambda b: b["peak"].pop("weekends"),
-])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        lambda b: b["tariffs"].pop("clay"),
+        lambda b: b["tariffs"].update(grass={"base": 1, "peak": 1}),
+        lambda b: b["tariffs"]["padel"].update(base=0),
+        lambda b: b["tariffs"]["padel"].update(peak=1_000_000),
+        lambda b: b["peak"].update(weekdays=[3]),
+        lambda b: b["peak"].update(weekends=[23]),
+        lambda b: b["peak"].pop("weekends"),
+    ],
+)
 def test_admin_pricing_validation(admin, patch):
     admin.post("/api/admin/login", json={"password": PASSWORD})
     body = new_pricing(admin)
@@ -182,8 +200,10 @@ def test_admin_page_served(admin):
 
 def test_peak_hours_by_day_type():
     from datetime import date
+
     from backend.config import ROOT
     from backend.courts import load_catalog
+
     cat = load_catalog(ROOT / "data" / "courts.json")
     t = cat.raw["tariffs"]["padel"]
     cat = cat.with_pricing(cat.raw["tariffs"], {"weekdays": [8, 18], "weekends": [12]})
@@ -197,17 +217,25 @@ def test_peak_hours_by_day_type():
 
 def test_legacy_peak_format_converted():
     from backend.courts import normalize_peak
+
     assert normalize_peak({"from_hour": 21, "weekends": False}, 7, 23) == {"weekdays": [21, 22], "weekends": [21, 22]}
-    assert normalize_peak({"from_hour": 23, "weekends": True}, 7, 23) == {"weekdays": [], "weekends": list(range(7, 23))}
+    assert normalize_peak({"from_hour": 23, "weekends": True}, 7, 23) == {
+        "weekdays": [],
+        "weekends": list(range(7, 23)),
+    }
     assert normalize_peak({"weekdays": [9, 8, 8], "weekends": []}, 7, 23) == {"weekdays": [8, 9], "weekends": []}
 
 
 def test_legacy_stored_pricing_loads(clean_db):
     import json
+
     from backend.db import connect
+
     conn = connect(clean_db)
     old = {"tariffs": {"padel": {"base": 1000, "peak": 2000}}, "peak": {"from_hour": 20, "weekends": False}}
-    conn.execute("INSERT INTO pricing (id, data, updated_at) VALUES (1, %s, '2026-10-01T00:00:00+00:00')", (json.dumps(old),))
+    conn.execute(
+        "INSERT INTO pricing (id, data, updated_at) VALUES (1, %s, '2026-10-01T00:00:00+00:00')", (json.dumps(old),)
+    )
     conn.close()
     with make_client(clean_db) as c:
         courts = c.get("/api/courts").json()

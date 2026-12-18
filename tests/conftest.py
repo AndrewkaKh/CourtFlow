@@ -3,6 +3,7 @@
 Нужна запущенная база: docker compose up -d db
 Другой адрес — переменная TEST_DATABASE_URL (имя базы должно кончаться на _test).
 """
+
 import os
 
 import psycopg
@@ -30,7 +31,7 @@ def alembic_config(database_url: str) -> Config:
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
-    name = conninfo_to_dict(TEST_DATABASE_URL)["dbname"]
+    name = str(conninfo_to_dict(TEST_DATABASE_URL)["dbname"])
     # Тесты очищают таблицы: рабочую базу сюда подставить нельзя.
     assert name.endswith("_test"), "Тестовая база должна называться *_test"
     with psycopg.connect(make_conninfo(TEST_DATABASE_URL, dbname="postgres"), autocommit=True) as admin:
@@ -41,8 +42,9 @@ def database_url() -> str:
 
 
 def make_client(database_url: str, admin_password: str = "") -> TestClient:
-    settings = load_settings(database_url=database_url, payment_provider="mock", demo_seed=False,
-                             admin_password=admin_password)
+    settings = load_settings(
+        database_url=database_url, payment_provider="mock", demo_seed=False, admin_password=admin_password
+    )
     return TestClient(create_app(settings))
 
 

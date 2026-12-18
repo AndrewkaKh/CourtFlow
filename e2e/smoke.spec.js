@@ -1,0 +1,83 @@
+// Смоук: страницы открываются, в консоли нет ошибок, ничего не торчит за край экрана,
+// бронь с тестовой оплатой проходит до конца. Скриншоты складываются в test-results/screens.
+import { expect, test } from '@playwright/test';
+
+const PAGES = [
+  { name: 'home', path: '/', ready: '.court' },
+  { name: 'admin', path: '/admin/', ready: 'main, form, body' },
+  { name: 'offer', path: '/offer.html', ready: 'h1' },
+  { name: 'privacy', path: '/privacy.html', ready: 'h1' },
+];
+const WIDTHS = [320, 390, 1280];
+
+/** Собирает ошибки консоли и необработанные исключения страницы. */
+function watchErrors(page) {
+  const errors = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  return errors;
+}
+
+const shot = (page, name) => page.screenshot({ path: `test-results/screens/${name}.png` });
+
+test('/health отвечает ok', async ({ request }) => {
+  const r = await request.get('/health');
+  expect(r.status()).toBe(200);
+  expect((await r.json()).status).toBe('ok');
+});
+
+for (const p of PAGES) {
+  for (const width of WIDTHS) {
+    test(`${p.name}, ${width} px: открывается, без ошибок и горизонтальной прокрутки`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width < 800 ? 700 : 800 });
+      const errors = watchErrors(page);
+      const response = await page.goto(p.path, { waitUntil: 'networkidle' });
+      expect(response.status()).toBe(200);
+      await page.locator(p.ready).first().waitFor();
+      await shot(page, `${p.name}-${width}`);
+
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(scrollWidth, 'страница не шире экрана').toBeLessThanOrEqual(innerWidth);
+      expect(errors, 'ошибки в консоли').toEqual([]);
+    });
+  }
+}
+
+test('бронь с тестовой оплатой проходит до номера брони', async ({ page, request }) => {
+  const config = await (await request.get('/api/config')).json();
+  test.skip(config.payment_mode !== 'mock', 'сценарий рассчитан на тестовую оплату (PAYMENT_PROVIDER=mock)');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const errors = watchErrors(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('.court').first().waitFor();
+
+  // Завтра: сегодня вечером свободных слотов может уже не быть.
+  await page.locator('#days .day').nth(1).click();
+  await page.locator('[data-act="pick"]').first().click();
+  if ((await page.locator('[data-act="to-form"]').count()) === 0) {
+    await page.locator('.slot:not([disabled])').first().click();
+  }
+  await page.locator('[data-act="to-form"]').click();
+
+  await page.fill('#f-name', 'Смоук Тест');
+  await page.fill('#f-phone', '+7 900 000-00-00');
+  await page.locator('#f-consent').check();
+  await page.locator('#bookingForm button[type=submit]').click();
+
+  await page.locator('[data-act="mock-pay"]').waitFor();
+  await expect(page.locator('#holdTimer')).toHaveText(/^\d{1,2}:\d{2}$/);
+  await shot(page, 'flow-pay-1280');
+  await page.locator('[data-act="mock-pay"]').click();
+
+  await page.locator('.done-mark').waitFor();
+  await expect(page.locator('#panel')).toContainText('Корт забронирован');
+  await expect(page.locator('#panel')).toContainText(/CF-\d{4}/);
+  await shot(page, 'flow-done-1280');
+  expect(errors, 'ошибки в консоли').toEqual([]);
+});

@@ -41,6 +41,39 @@ python run.py
 Тесты: `python -m pytest`. Им нужна запущенная база (`docker compose up -d db`); они сами создают
 отдельную базу `courtflow_test` и рабочую не трогают.
 
+## Проверки
+
+На каждый pull request и каждое слияние в `main` GitHub Actions (`.github/workflows/ci.yml`) запускает:
+
+| Проверка | Что делает |
+| --- | --- |
+| Сервер | Ruff (линтер и форматирование), mypy, миграции вверх-вниз-вверх на PostgreSQL, тесты |
+| Фронтенд | ESLint, Prettier |
+| Смоук | сайт в Docker и браузер: страницы открываются, нет ошибок в консоли, на 320 и 390 px ничего не торчит за край, бронь с тестовой оплатой проходит; скриншоты сохраняются в артефакт `screenshots` |
+| Docker-образ | образ собирается |
+| Секреты | gitleaks ищет ключи и пароли в коммитах |
+| Коммиты | заголовки по Conventional Commits: `feat: …`, `fix: …`, `docs: …` |
+
+То же самое локально:
+
+```bash
+# сервер (нужна база: docker compose up -d db)
+ruff check . && ruff format --check . && mypy && python -m pytest
+
+# фронтенд и смоук (нужен Node 24; для смоука — запущенный сайт: docker compose up -d --build --wait)
+npm ci
+npm run lint && npm run format:check
+npx playwright install chromium     # один раз
+npm run e2e
+```
+
+Исправить форматирование: `ruff format .` и `npm run format`.
+Node нужен только для проверок: сам сайт работает без сборки.
+
+`GET /health` отвечает `{"status": "ok", "version": "…"}`, если сервер и база в порядке, и кодом 503, если база недоступна.
+
+Dependabot (`.github/dependabot.yml`) раз в неделю предлагает обновления зависимостей.
+
 ## База и миграции
 
 Данные лежат в PostgreSQL 16. Таблицы создают миграции Alembic из папки `migrations/`:
@@ -125,6 +158,10 @@ frontend/           статический фронт без сборки
 migrations/         миграции базы (Alembic): брони, уникальный индекс против двойной брони, цены из админки
 tests/              сценарий брони, двойная бронь, истечение удержания, валидация, админка, откат миграций
 compose.yaml        база, миграции и сайт для локального запуска
+e2e/                смоук-тесты сайта в браузере (Playwright)
+.github/            проверки на каждый pull request, Dependabot
+pyproject.toml      настройки Ruff и mypy
+package.json        инструменты проверки фронтенда (ESLint, Prettier, Playwright)
 Dockerfile          образ сайта
 run.py              запуск сервера
 start.bat           запуск в один клик (Windows)

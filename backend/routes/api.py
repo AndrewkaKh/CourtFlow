@@ -1,11 +1,13 @@
 """HTTP API: корты, свободные слоты, брони, оплата."""
+
 from __future__ import annotations
 
 import hashlib
 import logging
 import re
 import secrets
-from datetime import date as Date, datetime, timedelta
+from datetime import date as Date
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -13,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import schedule
-from ..db import connect
+from ..db import Conn, connect
 from ..payments import PaymentError
 
 log = logging.getLogger("courtflow.api")
@@ -23,6 +25,7 @@ PHONE_RE = re.compile(r"^\+?[\d\s\-()]{10,20}$")
 
 
 # ---------- зависимости ----------
+
 
 def get_conn(request: Request):
     conn = connect(request.app.state.settings.database_url)
@@ -37,6 +40,7 @@ def club_now(request: Request) -> datetime:
 
 
 # ---------- модели ----------
+
 
 class BookingIn(BaseModel):
     court_id: str
@@ -67,28 +71,37 @@ def booking_out(row: dict, request: Request, confirmation_url: str | None = None
     }
 
 
-def load_booking(conn: psycopg.Connection, booking_id: str) -> dict:
+def load_booking(conn: Conn, booking_id: str) -> dict:
     row = conn.execute("SELECT * FROM bookings WHERE id=%s AND source='web'", (booking_id,)).fetchone()
     if not row:
         raise HTTPException(404, "Бронь не найдена")
     return row
 
 
-def mark_paid(conn: psycopg.Connection, booking_id: str) -> bool:
+def mark_paid(conn: Conn, booking_id: str) -> bool:
     cur = conn.execute(
         "UPDATE bookings SET status='paid', paid_at=%s WHERE id=%s AND status='pending'",
         (schedule.utcnow(), booking_id),
     )
     if cur.rowcount:
         row = conn.execute("SELECT * FROM bookings WHERE id=%s", (booking_id,)).fetchone()
+        assert row is not None  # строку только что обновили
         # Здесь в итерации 2 — уведомление администратору (Telegram / почта).
-        log.info("Оплачена бронь %s: %s %s %02d:00, %s ₽, %s",
-                 row["code"], row["court_id"], row["date"], row["hour"], row["amount"], row["phone"])
+        log.info(
+            "Оплачена бронь %s: %s %s %02d:00, %s ₽, %s",
+            row["code"],
+            row["court_id"],
+            row["date"],
+            row["hour"],
+            row["amount"],
+            row["phone"],
+        )
         return True
     return False
 
 
 # ---------- справочники ----------
+
 
 @router.get("/config")
 def get_config(request: Request):
@@ -112,7 +125,7 @@ def get_availability(
     request: Request,
     start: Date | None = None,
     days: int = Query(7, ge=1, le=31),
-    conn: psycopg.Connection = Depends(get_conn),
+    conn: Conn = Depends(get_conn),
 ):
     s = request.app.state.settings
     catalog = request.app.state.catalog
@@ -140,8 +153,9 @@ def get_availability(
 
 # ---------- брони ----------
 
+
 @router.post("/bookings", status_code=201)
-def create_booking(body: BookingIn, request: Request, conn: psycopg.Connection = Depends(get_conn)):
+def create_booking(body: BookingIn, request: Request, conn: Conn = Depends(get_conn)):
     s = request.app.state.settings
     catalog = request.app.state.catalog
     provider = request.app.state.provider
@@ -172,9 +186,19 @@ def create_booking(body: BookingIn, request: Request, conn: psycopg.Connection =
         conn.execute(
             "INSERT INTO bookings (id, code, court_id, date, hour, status, source, name, phone, email, "
             "amount, hold_until, created_at) VALUES (%s, %s, %s, %s, %s, 'pending', 'web', %s, %s, %s, %s, %s, %s)",
-            (booking_id, code, body.court_id, body.date, body.hour, body.name.strip(),
-             body.phone.strip(), (body.email or "").strip() or None, amount,
-             schedule.hold_deadline(s.hold_minutes), schedule.utcnow()),
+            (
+                booking_id,
+                code,
+                body.court_id,
+                body.date,
+                body.hour,
+                body.name.strip(),
+                body.phone.strip(),
+                (body.email or "").strip() or None,
+                amount,
+                schedule.hold_deadline(s.hold_minutes),
+                schedule.utcnow(),
+            ),
         )
     except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "Этот слот только что заняли. Выберите другое время.")
@@ -194,7 +218,7 @@ def create_booking(body: BookingIn, request: Request, conn: psycopg.Connection =
 
 
 @router.get("/bookings/{booking_id}")
-def get_booking(booking_id: str, request: Request, conn: psycopg.Connection = Depends(get_conn)):
+def get_booking(booking_id: str, request: Request, conn: Conn = Depends(get_conn)):
     schedule.expire_holds(conn)
     row = load_booking(conn, booking_id)
     provider = request.app.state.provider
@@ -213,7 +237,7 @@ def get_booking(booking_id: str, request: Request, conn: psycopg.Connection = De
 
 
 @router.post("/bookings/{booking_id}/mock-pay")
-def mock_pay(booking_id: str, request: Request, conn: psycopg.Connection = Depends(get_conn)):
+def mock_pay(booking_id: str, request: Request, conn: Conn = Depends(get_conn)):
     if request.app.state.provider.name != "mock":
         raise HTTPException(400, "Тестовая оплата на сайте выключена: используется ЮKassa")
     schedule.expire_holds(conn)
@@ -226,7 +250,7 @@ def mock_pay(booking_id: str, request: Request, conn: psycopg.Connection = Depen
 
 
 @router.post("/bookings/{booking_id}/cancel")
-def cancel_booking(booking_id: str, request: Request, conn: psycopg.Connection = Depends(get_conn)):
+def cancel_booking(booking_id: str, request: Request, conn: Conn = Depends(get_conn)):
     """Отмена неоплаченной брони: пользователь передумал на шаге оплаты."""
     load_booking(conn, booking_id)
     conn.execute("UPDATE bookings SET status='cancelled' WHERE id=%s AND status='pending'", (booking_id,))
@@ -234,6 +258,7 @@ def cancel_booking(booking_id: str, request: Request, conn: psycopg.Connection =
 
 
 # ---------- вебхук ЮKassa ----------
+
 
 @router.post("/payments/yookassa/webhook")
 async def yookassa_webhook(request: Request):
