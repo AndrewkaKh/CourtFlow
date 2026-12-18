@@ -40,10 +40,21 @@ def database_url() -> str:
     return TEST_DATABASE_URL
 
 
+def make_client(database_url: str, admin_password: str = "") -> TestClient:
+    settings = load_settings(database_url=database_url, payment_provider="mock", demo_seed=False,
+                             admin_password=admin_password)
+    return TestClient(create_app(settings))
+
+
 @pytest.fixture()
-def client(database_url):
+def clean_db(database_url) -> str:
+    """Пустые таблицы перед каждым тестом."""
     with psycopg.connect(database_url, autocommit=True) as conn:
-        conn.execute("TRUNCATE bookings, seeded_dates")
-    settings = load_settings(database_url=database_url, payment_provider="mock", demo_seed=False)
-    with TestClient(create_app(settings)) as c:
+        conn.execute("TRUNCATE bookings, seeded_dates, pricing")
+    return database_url
+
+
+@pytest.fixture()
+def client(clean_db):
+    with make_client(clean_db) as c:
         yield c

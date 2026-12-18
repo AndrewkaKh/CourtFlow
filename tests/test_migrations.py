@@ -16,4 +16,4 @@ def test_migrations_down_and_up(database_url):
     command.downgrade(cfg, "base")
     assert tables(database_url) == {"alembic_version"}
     command.upgrade(cfg, "head")
-    assert {"bookings", "seeded_dates"} <= tables(database_url)
+    assert {"bookings", "seeded_dates", "pricing"} <= tables(database_url)
