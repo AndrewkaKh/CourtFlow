@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/tokens-local.css">
+<link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body class="admin-body">
@@ -18,7 +19,7 @@
       <svg class="crest" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" style="fill:var(--ball);stroke:var(--on-ball)" stroke-width="1.5"/><path d="M5.2 6.6c4.6 3.6 4.6 11.2 0 14.8M22.8 6.6c-4.6 3.6-4.6 11.2 0 14.8" fill="none" style="stroke:var(--on-ball)" stroke-width="1.5"/></svg>
       <span><b>Tennis.ru</b></span>
     </a>
-    <span class="chip">Админка</span>
+    <span class="tag you">Админка</span>
     <nav class="top-r abar-links" aria-label="Админка">
       <a href="/" target="_blank" rel="noopener">Открыть сайт</a>
       <button class="linkbtn" id="logout" type="button" hidden>Выйти</button>
@@ -37,7 +38,7 @@
       <input type="text" name="username" value="manager" autocomplete="username" hidden>
       <div class="field"><label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required></div>
       <p class="error" id="loginError" role="alert" hidden></p>
-      <button class="btn" type="submit">Войти</button>
+      <button class="btn primary wide" type="submit">Войти</button>
     </form>
   </section>
 
@@ -60,17 +61,16 @@
 
     <div class="defaults-row">
       <span class="hint" id="updated"></span>
-      <button class="linkbtn" type="button" id="reset">Вернуть цены по умолчанию</button>
+      <button class="btn ghost sm" type="button" id="reset">Вернуть цены по умолчанию</button>
     </div>
 
     <div class="savebar" id="savebar">
       <span id="saveState" aria-live="polite"></span>
-      <button class="btn ghost" type="button" id="discard">Отменить</button>
-      <button class="btn" type="submit" id="save">Сохранить</button>
+      <button class="btn" type="button" id="discard">Отменить</button>
+      <button class="btn primary" type="submit" id="save">Сохранить</button>
     </div>
   </form>
 </main>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/js/admin.js"></script>
 </body>
 </html>

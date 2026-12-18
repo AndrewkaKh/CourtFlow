@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/tokens-local.css">
+<link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body class="app-body">
@@ -26,9 +27,9 @@
 <div class="app">
   <div class="filters">
     <div class="seg" id="seg" role="group" aria-label="Вид спорта">
-      <button data-type="all" aria-pressed="true">Все</button>
-      <button data-type="padel" aria-pressed="false">Падел</button>
-      <button data-type="tennis" aria-pressed="false">Теннис</button>
+      <button class="chip" data-type="all" aria-pressed="true">Все</button>
+      <button class="chip" data-type="padel" aria-pressed="false">Падел</button>
+      <button class="chip" data-type="tennis" aria-pressed="false">Теннис</button>
     </div>
     <div class="dayrow" id="days" role="group" aria-label="День"></div>
     <label class="time" id="timeWrap"><span>Свободно в</span>
@@ -43,9 +44,9 @@
       <p class="status" id="mapStatus">Загружаем карту клуба</p>
       <div class="zones" id="zones" role="group" aria-label="Зона клуба"></div>
       <div class="tools">
-        <button id="zin" aria-label="Приблизить">+</button>
-        <button id="zout" aria-label="Отдалить">−</button>
-        <button id="t3d" class="t3d" aria-label="Показать план сверху">2D</button>
+        <button class="iconbtn" id="zin" aria-label="Приблизить">+</button>
+        <button class="iconbtn" id="zout" aria-label="Отдалить">−</button>
+        <button id="t3d" class="iconbtn t3d" aria-label="Показать план сверху">2D</button>
       </div>
       <div class="legend">
         <span><i style="background:var(--padel)"></i>Падел</span>

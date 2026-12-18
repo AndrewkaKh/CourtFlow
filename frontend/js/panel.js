@@ -35,8 +35,8 @@ function soonList(S, store, visible) {
     const f = store.nextFree(c, S.day, 1, start)[0];
     return f && f[0] === S.day ? { c, h: f[1] } : null;
   }).filter(Boolean).sort((a, b) => a.h - b.h || store.price(a.c, S.day, a.h) - store.price(b.c, S.day, b.h)).slice(0, 6);
-  if (!items.length) return `<p class="muted">На ${dayLong(store.dates[S.day], S.day)} свободных кортов не осталось. Выберите другой день.</p>`;
-  return `<ul class="soon">${items.map(({ c, h }) => `<li><button data-act="pick" data-id="${c.id}" data-day="${S.day}" data-hour="${h}">
+  if (!items.length) return `<div class="empty"><h3>Свободных кортов нет</h3><p>На ${dayLong(store.dates[S.day], S.day)} всё занято. Выберите другой день или другое время.</p></div>`;
+  return `<ul class="soon rows">${items.map(({ c, h }) => `<li><button data-act="pick" data-id="${c.id}" data-day="${S.day}" data-hour="${h}">
     <i style="background:${COURT_COLORS[courtKind(c)]}"></i><span class="sn">${store.name(c)}</span><span class="sm">${store.meta(c).slice(0, 2).join(', ')}, ${rub(store.price(c, S.day, h))}</span><span class="stime">${hh(h)}</span></button></li>`).join('')}</ul>`;
 }
 
@@ -45,15 +45,15 @@ function summary(c, S, store, amount) {
 }
 
 export function renderPanel(S, store, { visible, config }) {
-  if (S.loading) return `${handle}<p class="loading"><span class="spin"></span>Загружаем расписание</p>`;
+  if (S.loading) return `${handle}<div role="status"><span class="sr">Загружаем расписание</span><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
   if (!S.sel) {
     return `${handle}${errorBox(S.error)}<div class="block"><h2>Выберите корт</h2><p class="muted">Нажмите на корт на карте, чтобы увидеть фото, цену и свободное время. Выберите время сверху, и свободные корты останутся яркими.</p></div>
       <div class="block"><h3>Ближайшие свободные, ${dayLong(store.dates[S.day], S.day)}</h3>${soonList(S, store, visible)}</div>${sheetFoot}`;
   }
 
   const c = store.byId[S.sel];
-  const head = `${handle}<div class="ph"><div><h2>${store.name(c)}</h2><div class="chips">${store.meta(c).map((m) => `<span>${m}</span>`).join('')}</div></div>
-    <button class="x" data-act="close" aria-label="Закрыть">✕</button></div>`;
+  const head = `${handle}<div class="ph"><div><h2>${store.name(c)}</h2><div class="tags">${store.meta(c).map((m) => `<span class="tag">${m}</span>`).join('')}</div></div>
+    <button class="iconbtn" data-act="close" aria-label="Закрыть">✕</button></div>`;
 
   if (S.step === 'form') {
     return `${head}<form class="form" id="bookingForm" novalidate>
@@ -64,8 +64,8 @@ export function renderPanel(S, store, { visible, config }) {
         <span class="hint">Администратор позвонит, если что-то изменится</span></div>
       <div class="field"><label for="f-email">Почта, необязательно</label><input id="f-email" name="email" type="email" autocomplete="email" value="${esc(S.contact.email)}"></div>
       <label class="check"><input id="f-consent" name="consent" type="checkbox" ${S.contact.consent ? 'checked' : ''}><span>Согласен с <a href="/privacy.html" target="_blank">обработкой персональных данных</a> и <a href="/offer.html" target="_blank">офертой</a></span></label>
-      <button class="btn" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span>Резервируем слот' : 'Перейти к оплате'}</button>
-      <button class="btn ghost" type="button" data-act="back-pick">Изменить время</button>
+      <button class="btn primary wide" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span>Резервируем слот' : 'Перейти к оплате'}</button>
+      <button class="btn wide" type="button" data-act="back-pick">Изменить время</button>
     </form>`;
   }
 
@@ -74,12 +74,12 @@ export function renderPanel(S, store, { visible, config }) {
     const yk = config.payment_mode === 'yookassa';
     return `${head}<div class="block"><h2 style="font-size:var(--fs-num-l)">Оплата</h2>
       ${summary(c, S, store, b.amount)}
-      <p class="sandbox">Слот закреплён за вами ещё <span class="timer" id="holdTimer">${S.holdLeft || ''}</span>. ${yk
+      <p class="info">Слот закреплён за вами ещё <span class="timer" id="holdTimer">${S.holdLeft || ''}</span>. ${yk
         ? 'Откроется тестовая страница ЮKassa, деньги не спишутся.'
         : 'Это тестовая оплата: деньги не спишутся, данные карты не нужны.'}</p>
       ${errorBox(S.error)}</div>
-      <div class="block"><button class="btn ball" data-act="${yk ? 'yookassa' : 'mock-pay'}" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span>Проводим платёж' : yk ? 'Оплатить в ЮKassa' : 'Оплатить тестовой картой'}</button>
-      <button class="btn ghost" data-act="cancel" ${S.busy ? 'disabled' : ''}>Отменить и выбрать другое время</button></div>`;
+      <div class="block"><button class="btn primary wide" data-act="${yk ? 'yookassa' : 'mock-pay'}" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span>Проводим платёж' : yk ? 'Оплатить в ЮKassa' : 'Оплатить тестовой картой'}</button>
+      <button class="btn wide" data-act="cancel" ${S.busy ? 'disabled' : ''}>Отменить и выбрать другое время</button></div>`;
   }
 
   if (S.step === 'waiting') {
@@ -91,7 +91,7 @@ export function renderPanel(S, store, { visible, config }) {
       <h2>Корт забронирован</h2><p class="muted">Покажите номер брони на ресепшене. Слот уже занят на карте.</p>
       <dl class="card"><dt>Номер брони</dt><dd>${esc(S.booking.code)}</dd></dl>
       ${summary(c, S, store, S.booking.amount)}</div>
-      <div class="block"><button class="btn" data-act="again">Забронировать ещё</button></div>`;
+      <div class="block"><button class="btn primary wide" data-act="again">Забронировать ещё</button></div>`;
   }
 
   // шаг pick: карточка корта и расписание
@@ -104,11 +104,11 @@ export function renderPanel(S, store, { visible, config }) {
     <div class="block"><div class="photos">${photos(c, store)}</div>
     ${c.photos && c.photos.length ? '' : '<p class="note">Иллюстрации-заглушки. Фото корта добавляются в data/courts.json.</p>'}</div>
     <div class="price"><b>от ${rub(store.minPrice(c))} за час</b>${store.peakNote(c) ? `<span>${store.peakNote(c)}</span>` : ''}</div>
-    <div class="block"><h3>Ближайшие свободные</h3><div class="near">${near.length ? near.map(([d, h]) => `<button data-act="near" data-day="${d}" data-hour="${h}">${dayShort(store.dates[d], d)}, ${hh(h)}</button>`).join('') : '<span class="muted">На неделю вперёд всё занято</span>'}</div></div>
+    <div class="block"><h3>Ближайшие свободные</h3><div class="near">${near.length ? near.map(([d, h]) => `<button class="chip" data-act="near" data-day="${d}" data-hour="${h}">${dayShort(store.dates[d], d)}, ${hh(h)}</button>`).join('') : '<span class="muted">На ближайшие дни всё занято</span>'}</div></div>
     <div class="block"><h3>Расписание на ${dayLong(store.dates[S.day], S.day)}</h3>
-      <div class="dayrow">${store.dates.map((iso, d) => `<button class="day" data-act="day" data-day="${d}" aria-pressed="${d === S.day}">${dayShort(iso, d)}</button>`).join('')}</div>
+      <div class="dayrow">${store.dates.map((iso, d) => `<button class="chip" data-act="day" data-day="${d}" aria-pressed="${d === S.day}">${dayShort(iso, d)}</button>`).join('')}</div>
       <div class="slots">${slots}</div></div>
     <div class="cta">${S.slot != null
-      ? `<div class="sum"><span>${dayShort(store.dates[S.day], S.day)}, ${hh(S.slot)}–${hh(S.slot + 1)}</span><b>${rub(store.price(c, S.day, S.slot))}</b></div><button class="btn" data-act="to-form">Забронировать</button>`
-      : '<button class="btn" disabled>Выберите время</button>'}</div>`;
+      ? `<div class="sum"><span>${dayShort(store.dates[S.day], S.day)}, ${hh(S.slot)}–${hh(S.slot + 1)}</span><b>${rub(store.price(c, S.day, S.slot))}</b></div><button class="btn primary wide" data-act="to-form">Забронировать</button>`
+      : '<button class="btn primary wide" disabled>Выберите время</button>'}</div>`;
 }

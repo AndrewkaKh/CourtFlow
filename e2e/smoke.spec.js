@@ -72,7 +72,7 @@ test('бронь с тестовой оплатой проходит до ном
   await page.locator('.court').first().waitFor();
 
   // Завтра: сегодня вечером свободных слотов может уже не быть.
-  await page.locator('#days .day').nth(1).click();
+  await page.locator('#days .chip').nth(1).click();
   await page.locator('[data-act="pick"]').first().click();
   if ((await page.locator('[data-act="to-form"]').count()) === 0) {
     await page.locator('.slot:not([disabled])').first().click();
@@ -97,6 +97,38 @@ test('бронь с тестовой оплатой проходит до ном
 });
 
 // ---------- каркас: шапка, вкладки, подвал ----------
+
+test('сообщение об ошибке — тост с role="alert", обычное — role="status"', async ({ page }) => {
+  await page.goto('/');
+  const roles = await page.evaluate(async () => {
+    const { toast } = await import('/js/toast.js');
+    const ok = toast('Сохранено');
+    const okRole = ok.getAttribute('role');
+    const bad = toast('Не получилось сохранить', { error: true });
+    return {
+      okRole,
+      badRole: bad.getAttribute('role'),
+      badClass: bad.className,
+      shown: document.querySelectorAll('.toasts .toast').length,
+    };
+  });
+  expect(roles).toEqual({ okRole: 'status', badRole: 'alert', badClass: 'toast error', shown: 1 });
+  await expect(page.locator('.toast.error')).toBeVisible();
+  await page.locator('.toast-x').click();
+  await expect(page.locator('.toast')).toHaveCount(0);
+});
+
+test('кнопки, чипы и поля не ниже 44 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.waitForSelector('#days .chip');
+  const low = await page.evaluate(() =>
+    [...document.querySelectorAll('.btn, .chip, .iconbtn, .field input, .slot')]
+      .filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 44)
+      .map((el) => `${el.className}: ${Math.round(el.getBoundingClientRect().height)}`),
+  );
+  expect(low).toEqual([]);
+});
 
 test('со страниц нет ссылок на другие сайты', async ({ page }) => {
   for (const path of ['/', '/offer.html', '/privacy.html', '/contacts.html']) {
