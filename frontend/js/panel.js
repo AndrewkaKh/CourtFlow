@@ -12,10 +12,11 @@ function photoStub(c, i) {
   const v = [[40, 120, 6, 154], [56, 142, 4, 128], [22, 104, 36, 160]][i];
   const yT = 48, yB = 110, t = 0.42, lp = (a, b) => a + (b - a) * t;
   const nl = lp(v[0], v[2]), nr = lp(v[1], v[3]), ny = yT + (yB - yT) * t;
-  const top = out ? '#8FBEE6' : '#1C2632', mid = out ? '#D5E4EE' : '#33404E', fl = out ? '#A2ABA4' : '#2C9873';
-  const lights = out ? '' : [30, 80, 130].map((x) => `<ellipse cx="${x}" cy="12" rx="14" ry="3" fill="#F4F7E6" opacity=".85"/>`).join('');
-  const glass = c.type === 'padel' ? `<polyline points="${v[0]},${yT} ${v[0]},${yT - 14} ${v[1]},${yT - 14} ${v[1]},${yT}" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.45)"/>` : '';
-  return `<svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="110" fill="${top}"/><rect y="26" width="160" height="84" fill="${mid}"/>${lights}<rect y="${yT - 6}" width="160" height="${116 - yT}" fill="${fl}"/><polygon points="${v[0]},${yT} ${v[1]},${yT} ${v[3]},${yB} ${v[2]},${yB}" fill="${col}"/><polygon points="${v[0] + 3},${yT + 2} ${v[1] - 3},${yT + 2} ${v[3] - 6},${yB - 2} ${v[2] + 6},${yB - 2}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1"/><line x1="${nl}" y1="${ny}" x2="${nr}" y2="${ny}" stroke="#fff" stroke-width="1.6"/>${glass}</svg>`;
+  // Цвета сцены — токены --stub-* из css/tokens-local.css.
+  const top = out ? 'var(--stub-sky)' : 'var(--stub-ceiling)', mid = out ? 'var(--stub-haze)' : 'var(--stub-wall)', fl = out ? 'var(--stub-asphalt)' : 'var(--floor)';
+  const lights = out ? '' : [30, 80, 130].map((x) => `<ellipse cx="${x}" cy="12" rx="14" ry="3" style="fill:var(--stub-lamp)" opacity=".85"/>`).join('');
+  const glass = c.type === 'padel' ? `<polyline points="${v[0]},${yT} ${v[0]},${yT - 14} ${v[1]},${yT - 14} ${v[1]},${yT}" style="fill:var(--stub-glass);stroke:var(--stub-glass-edge)"/>` : '';
+  return `<svg viewBox="0 0 160 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="110" style="fill:${top}"/><rect y="26" width="160" height="84" style="fill:${mid}"/>${lights}<rect y="${yT - 6}" width="160" height="${116 - yT}" style="fill:${fl}"/><polygon points="${v[0]},${yT} ${v[1]},${yT} ${v[3]},${yB} ${v[2]},${yB}" style="fill:${col}"/><polygon points="${v[0] + 3},${yT + 2} ${v[1] - 3},${yT + 2} ${v[3] - 6},${yB - 2} ${v[2] + 6},${yB - 2}" fill="none" style="stroke:var(--court-line)" stroke-width="1"/><line x1="${nl}" y1="${ny}" x2="${nr}" y2="${ny}" style="stroke:var(--court-net)" stroke-width="1.6"/>${glass}</svg>`;
 }
 
 function photos(c, store) {
@@ -69,7 +70,7 @@ export function renderPanel(S, store, { visible, config }) {
   if (S.step === 'pay') {
     const b = S.booking;
     const yk = config.payment_mode === 'yookassa';
-    return `${head}<div class="block"><h2 style="font-size:18px">Оплата</h2>
+    return `${head}<div class="block"><h2 style="font-size:var(--fs-num-l)">Оплата</h2>
       ${summary(c, S, store, b.amount)}
       <p class="sandbox">Слот закреплён за вами ещё <span class="timer" id="holdTimer">${S.holdLeft || ''}</span>. ${yk
         ? 'Откроется тестовая страница ЮKassa, деньги не спишутся.'
@@ -84,7 +85,7 @@ export function renderPanel(S, store, { visible, config }) {
   }
 
   if (S.step === 'done') {
-    return `${head}<div class="block" role="status"><div class="done-mark"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1B2400" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    return `${head}<div class="block" role="status"><div class="done-mark"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" style="stroke:var(--on-ball)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <h2>Корт забронирован</h2><p class="muted">Покажите номер брони на ресепшене. Слот уже занят на карте.</p>
       <dl class="card"><dt>Номер брони</dt><dd>${esc(S.booking.code)}</dd></dl>
       ${summary(c, S, store, S.booking.amount)}</div>

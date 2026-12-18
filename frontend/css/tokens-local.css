@@ -1,0 +1,67 @@
+/* Токены, которых нет в турнирной платформе: размеры текста и цвета карты клуба.
+   Общие токены (цвета бренда, шрифты, радиусы, тени) — в tokens.css, тот файл не правится:
+   он один в один совпадает с файлом платформы. При объединении проектов сюда переедет только то,
+   чего в платформе не появится. */
+:root {
+  /* Размеры текста интерфейса (Golos Text) */
+  --fs-2xs: 10px;
+  --fs-xs: 12px;
+  --fs-s: 13px;
+  --fs-m: 14px;
+  --fs-body: 15px;
+  --fs-l: 16px;
+  --fs-xl: 18px;
+  /* Размеры заголовков и цифр (Fira Sans Extra Condensed — узкий, поэтому крупнее) */
+  --fs-num-s: 15px;
+  --fs-num-m: 18px;
+  --fs-num-l: 24px;
+  --fs-h2: 26px;
+  --fs-h1: 32px;
+
+  /* Карта клуба: земля, здания, покрытия кортов */
+  --map-grid: rgb(30 60 90 / 0.06);
+  --hall: #cbd3da;
+  --wall: #97a5b2;
+  --wall-side: #7d8b99;
+  --plaza: #d6dce0;
+  --floor: #2c9873;
+  --pad-floor: #1f55b5;
+  --teal: #2bb3b1;
+  --water: #5bb8e6;
+  --padel: #2f72e4;
+  --padel-side: #1c4a9e;
+  --hard: #1e4c9e;
+  --hard-side: #12316a;
+  --clay: #d5764c;
+  --clay-side: #9f502d;
+  --violet: #7b2c70;
+  --violet-side: #531b4c;
+  /* Разметка и номера на кортах: одинаковые в светлой и тёмной теме, корты всегда цветные */
+  --court-line: rgb(255 255 255 / 0.72);
+  --court-net: #ffffff;
+  --court-badge: #ffffff;
+  --court-num: #121c33;
+  --map-text-on-color: #ffffff;
+
+  /* Рисованная заглушка вместо фото корта (пока фото нет) */
+  --stub-sky: #8fbee6;
+  --stub-haze: #d5e4ee;
+  --stub-asphalt: #a2aba4;
+  --stub-ceiling: #1c2632;
+  --stub-wall: #33404e;
+  --stub-lamp: #f4f7e6;
+  --stub-glass: rgb(255 255 255 / 0.08);
+  --stub-glass-edge: rgb(255 255 255 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --map-grid: rgb(160 190 220 / 0.05);
+    --hall: #223140;
+    --wall: #3b4c5e;
+    --wall-side: #2a3847;
+    --plaza: #18232f;
+    --floor: #1f7356;
+    --pad-floor: #1a4590;
+  }
+}

@@ -1,0 +1,99 @@
+/* Design tokens copied one-to-one from the platform mockup. Do not invent new colours here. */
+:root {
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f5f7fa;
+  --sunk: #e3e8f0;
+  --ink: #121c33;
+  --ink-2: #4a5570;
+  --line: #d3d9e4;
+  --line-2: #b8c1d1;
+  --brand: #1e3054;
+  --brand-2: #16233f;
+  --on-brand: #ffffff;
+  --on-brand-2: #c3cce2;
+  --ball: #a3da6c;
+  --ball-2: #8dcb52;
+  --on-ball: #121c33;
+  --ball-tint: #edf7e1;
+  --ball-ring: #3e8a28;
+  --green: #57c442;
+  --gold: #f3e46a;
+  --on-gold: #121c33;
+  --am: #0b7470;
+  --mx: #b4470f;
+  --fx: #6a34c2;
+  --ok: #1e7a33;
+  --warn: #9a5306;
+  --bad: #b42318;
+  --live: #c21f5b;
+  --turf: #2e5596;
+  --turf-2: #264a85;
+  --turf-line: #f3f7ff;
+  --av0: #dde5f4;
+  --av1: #e6dff8;
+  --av2: #dcefd3;
+  --av3: #fbe5d7;
+  --av4: #f3deea;
+  --av5: #e9edd2;
+  --focus: #1e3054;
+  --scrim: rgb(9 16 32 / 0.55);
+  --shadow: 0 10px 24px -14px rgb(20 32 60 / 0.45), 0 2px 6px -2px rgb(20 32 60 / 0.16);
+  --shadow-lift: 0 18px 36px -16px rgb(20 32 60 / 0.5), 0 4px 10px -4px rgb(20 32 60 / 0.2);
+  --f-ui: 'Golos Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --f-num:
+    'Fira Sans Extra Condensed', 'Arial Narrow', 'Roboto Condensed', 'Golos Text', sans-serif;
+  --r: 12px;
+  --r-s: 8px;
+  /* Buttons: rounded corners, not a pill. Filter chips stay round. */
+  --r-btn: 12px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+}
+
+/* Dark theme follows the system setting, as in the mockup. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #090e1b;
+    --surface: #111a2e;
+    --surface-2: #162037;
+    --sunk: #0c1323;
+    --ink: #e9edf5;
+    --ink-2: #aab4c8;
+    --line: #243050;
+    --line-2: #36446a;
+    --brand: #17264a;
+    --brand-2: #101b36;
+    --on-brand: #ffffff;
+    --on-brand-2: #b5c0dd;
+    --ball: #9ad564;
+    --ball-2: #86c64c;
+    --on-ball: #121c33;
+    --ball-tint: #1b2918;
+    --ball-ring: #9ad564;
+    --green: #57c442;
+    --gold: #eedf62;
+    --on-gold: #121c33;
+    --am: #3ecbc3;
+    --mx: #ff9d62;
+    --fx: #b9a0ff;
+    --ok: #5ed17a;
+    --warn: #f3b654;
+    --bad: #ff8075;
+    --live: #ff6fa3;
+    --turf: #24477f;
+    --turf-2: #1d3c6e;
+    --turf-line: #dce6fa;
+    --av0: #1c2e52;
+    --av1: #2c2553;
+    --av2: #1b3a23;
+    --av3: #45291b;
+    --av4: #3e2236;
+    --av5: #33381b;
+    --focus: #9ad564;
+    --scrim: rgb(0 0 0 / 0.66);
+    --shadow: 0 10px 24px -14px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+    --shadow-lift: 0 18px 36px -16px rgb(0 0 0 / 0.8), 0 4px 10px -4px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
