@@ -4,6 +4,8 @@ import { COURT_COLORS, courtKind } from './map.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const handle = '<button class="handle" data-act="sheet" aria-label="Развернуть панель"></button>';
+// Подвал сайта: на телефоне страница не прокручивается, поэтому он живёт в конце шторки (см. .foot-sheet в CSS).
+const sheetFoot = `<footer class="foot foot-sheet"><span>Tennis.ru · Москва</span><nav class="foot-links" aria-label="Документы и контакты"><a href="/offer.html">Оферта</a><a href="/privacy.html">Политика ПД</a><a href="/contacts.html">Контакты</a></nav></footer>`;
 const errorBox = (msg) => (msg ? `<p class="error" role="alert">${esc(msg)}</p>` : '');
 
 // Рисованная заглушка вместо фото корта. Настоящие фото — в courts.json, поле photos.
@@ -46,7 +48,7 @@ export function renderPanel(S, store, { visible, config }) {
   if (S.loading) return `${handle}<p class="loading"><span class="spin"></span>Загружаем расписание</p>`;
   if (!S.sel) {
     return `${handle}${errorBox(S.error)}<div class="block"><h2>Выберите корт</h2><p class="muted">Нажмите на корт на карте, чтобы увидеть фото, цену и свободное время. Выберите время сверху, и свободные корты останутся яркими.</p></div>
-      <div class="block"><h3>Ближайшие свободные, ${dayLong(store.dates[S.day], S.day)}</h3>${soonList(S, store, visible)}</div>`;
+      <div class="block"><h3>Ближайшие свободные, ${dayLong(store.dates[S.day], S.day)}</h3>${soonList(S, store, visible)}</div>${sheetFoot}`;
   }
 
   const c = store.byId[S.sel];
