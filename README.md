@@ -2,47 +2,59 @@
 
 Карта клуба в 2.5D: наведение подсвечивает корт, клик открывает карточку с фото, ценой и
 свободными слотами. Бронь проходит путь «слот → контакты → оплата → подтверждение».
-Слот удерживается 10 минут на время оплаты, двойная бронь запрещена на уровне базы.
+Слот удерживается 10 минут на время оплаты, двойная бронь запрещена на уровне базы (PostgreSQL).
 
-## Запуск на Windows
+## Запуск
 
-Нужен Python 3.10 или новее.
+Нужен [Docker Desktop](https://www.docker.com/products/docker-desktop/) (на Linux — Docker Engine с плагином compose).
+Он должен быть запущен.
 
-Быстрый путь — дважды кликнуть `start.bat`. Он создаст окружение, поставит зависимости и
-запустит сервер. Вручную то же самое:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements-dev.txt
-copy .env.example .env
-python run.py
-```
-
-Откройте http://127.0.0.1:8000. Документация API: http://127.0.0.1:8000/api/docs.
-
-Тесты: `python -m pytest`.
-
-## Запуск на macOS
-
-Нужен Python 3.10 или новее (`brew install python`, системный 3.9 не подойдёт).
-
-```bash
-./start.sh
-```
-
+Быстрый путь: на Windows дважды кликнуть `start.bat`, на macOS и Linux — `./start.sh`.
 Вручную то же самое:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+docker compose up --build
+```
+
+Поднимутся база PostgreSQL, миграции и сайт. Откройте http://127.0.0.1:8000.
+Документация API: http://127.0.0.1:8000/api/docs.
+
+Настройки (оплата, Метрика) — в файле `.env`: скопируйте `.env.example` в `.env` и поменяйте значения.
+Без `.env` сайт работает с тестовой оплатой.
+
+## Разработка без пересборки образа
+
+База — в Docker, сервер — с вашего компьютера (нужен Python 3.10 или новее):
+
+```bash
+docker compose up -d db                  # база на 127.0.0.1:5433
+python -m venv .venv
+.venv\Scripts\activate                   # macOS и Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env
+python -m alembic upgrade head           # создать или обновить таблицы
 python run.py
 ```
 
-Для разработки удобнее запуск с автоперезагрузкой при изменении кода:
+Запуск с автоперезагрузкой при изменении кода:
 `python -m uvicorn backend.main:create_app --factory --reload`.
+
+Тесты: `python -m pytest`. Им нужна запущенная база (`docker compose up -d db`); они сами создают
+отдельную базу `courtflow_test` и рабочую не трогают.
+
+## База и миграции
+
+Данные лежат в PostgreSQL 16. Таблицы создают миграции Alembic из папки `migrations/`:
+
+```bash
+python -m alembic upgrade head           # применить все миграции
+python -m alembic downgrade -1           # откатить последнюю
+python -m alembic revision -m "что меняем"   # новая миграция (SQL пишется руками)
+```
+
+Каждая миграция должна откатываться; тест `tests/test_migrations.py` это проверяет.
+Адрес базы — переменная `DATABASE_URL`.
+
+Начать с чистого листа: `docker compose down -v` (удалит базу вместе с бронями).
 
 ## Как проверить руками
 
@@ -53,7 +65,6 @@ python run.py
 5. Попробуйте забронировать тот же слот во второй вкладке: сервер ответит «Этот слот только что заняли».
 
 Оплаченные брони пишутся в консоль сервера строкой «Оплачена бронь CF-…».
-База лежит в `var/courtflow.sqlite3`. Чтобы начать с чистого листа, удалите папку `var`.
 
 ## Оплата через песочницу ЮKassa
 
@@ -77,7 +88,7 @@ python run.py
 ```
 backend/            сервер на FastAPI
   config.py         настройки из .env
-  db.py             схема SQLite, уникальный индекс против двойной брони
+  db.py             подключение к PostgreSQL
   courts.py         справочник кортов и тарифов
   schedule.py       занятость, удержание слота, демо-занятость
   payments.py       оплата: mock и ЮKassa
@@ -94,9 +105,12 @@ frontend/           статический фронт без сборки
   js/analytics.js   Яндекс Метрика
   js/app.js         состояние страницы и обработчики
   privacy.html, offer.html   черновики юридических текстов
-tests/test_api.py   сценарий брони, двойная бронь, истечение удержания, валидация
+migrations/         миграции базы (Alembic): таблицы, уникальный индекс против двойной брони
+tests/              сценарий брони, двойная бронь, истечение удержания, валидация, откат миграций
+compose.yaml        база, миграции и сайт для локального запуска
+Dockerfile          образ сайта
 run.py              запуск сервера
-start.bat           установка и запуск в один клик (Windows)
+start.bat           запуск в один клик (Windows)
 start.sh            то же для macOS и Linux
 ```
 

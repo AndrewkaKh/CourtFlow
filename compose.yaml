@@ -1,0 +1,57 @@
+# Локальный запуск целиком: docker compose up --build  →  http://127.0.0.1:8000
+# Только база (для запуска сервера и тестов без Docker): docker compose up -d db
+name: courtflow
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: courtflow
+      # Пароль локальной базы для разработки; наружу она не смотрит.
+      POSTGRES_PASSWORD: courtflow
+      POSTGRES_DB: courtflow
+    ports:
+      # 5433, а не 5432: не мешает другой базе на этом компьютере.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courtflow -d courtflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Миграции применяются до запуска сервера.
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://courtflow:courtflow@db:5432/courtflow
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: .
+    # Оплата, Метрика и прочие настройки — из .env, если он есть.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATABASE_URL: postgresql://courtflow:courtflow@db:5432/courtflow
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Сайт считается запущенным, когда отвечает API.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/config', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:

@@ -26,7 +26,7 @@ class Settings:
     host: str
     port: int
     public_url: str
-    db_path: Path
+    database_url: str
     courts_file: Path
     frontend_dir: Path
     timezone: str
@@ -50,7 +50,8 @@ def load_settings(**overrides) -> Settings:
         host=env("HOST", "127.0.0.1"),
         port=port,
         public_url=env("PUBLIC_URL", f"http://127.0.0.1:{port}").rstrip("/"),
-        db_path=Path(env("DB_PATH", str(ROOT / "var" / "courtflow.sqlite3"))),
+        # По умолчанию — база из compose.yaml (docker compose up -d db).
+        database_url=env("DATABASE_URL", "postgresql://courtflow:courtflow@127.0.0.1:5433/courtflow"),
         courts_file=ROOT / "data" / "courts.json",
         frontend_dir=ROOT / "frontend",
         timezone=env("TIMEZONE", "Europe/Moscow"),

@@ -8,7 +8,6 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import Settings, load_settings
 from .courts import load_catalog
-from .db import init_db
 from .payments import make_provider
 from .routes.api import router as api_router
 
@@ -21,7 +20,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.catalog = load_catalog(settings.courts_file)
     app.state.provider = make_provider(settings)
-    init_db(settings.db_path)
 
     app.include_router(api_router)
     # Статика подключается последней, чтобы не перекрывать /api.

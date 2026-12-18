@@ -1,20 +1,9 @@
 """Проверка основного сценария брони и защиты от двойной брони.
-Запуск: python -m pytest
+Запуск: docker compose up -d db, затем python -m pytest
 """
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-
-from backend.config import load_settings
-from backend.main import create_app
-
-
-@pytest.fixture()
-def client(tmp_path):
-    settings = load_settings(db_path=tmp_path / "test.sqlite3", payment_provider="mock", demo_seed=False)
-    with TestClient(create_app(settings)) as c:
-        yield c
 
 
 def future_slot(client):
@@ -75,8 +64,8 @@ def test_expired_hold_releases_slot(client):
     b = client.post("/api/bookings", json=booking_body(day, hour)).json()
     # Сдвигаем срок удержания в прошлое
     from backend.db import connect
-    conn = connect(client.app.state.settings.db_path)
-    conn.execute("UPDATE bookings SET hold_until='2000-01-01T00:00:00+00:00' WHERE id=?", (b["id"],))
+    conn = connect(client.app.state.settings.database_url)
+    conn.execute("UPDATE bookings SET hold_until='2000-01-01T00:00:00+00:00' WHERE id=%s", (b["id"],))
     conn.close()
     assert client.post(f"/api/bookings/{b['id']}/mock-pay").status_code == 409
     assert client.post("/api/bookings", json=booking_body(day, hour)).status_code == 201
