@@ -30,7 +30,7 @@ const visible = (c) => S.type === 'all' || c.type === S.type;
 
 // ---------- отрисовка ----------
 function update() {
-  daysEl.innerHTML = store.dates.map((iso, d) => `<button class="day" data-day="${d}" aria-pressed="${d === S.day}">${dayShort(iso, d)}</button>`).join('');
+  daysEl.innerHTML = store.dates.map((iso, d) => `<button class="chip" data-day="${d}" aria-pressed="${d === S.day}">${dayShort(iso, d)}</button>`).join('');
   hourEl.value = S.hour == null ? '' : String(S.hour);
   $('timeWrap').classList.toggle('on', S.hour != null);
   $('lfree').hidden = S.hour == null;
@@ -63,7 +63,7 @@ function renderZones() {
       const list = store.courts.filter((c) => (z === 'all' || c.zone === z) && visible(c) && store.status(c.id, S.day, S.hour) === 'free');
       n = `<small>${list.length}</small>`;
     }
-    return `<button data-zone="${z}" aria-pressed="${map.zone === z}">${v.name}${n}</button>`;
+    return `<button class="chip" data-zone="${z}" aria-pressed="${map.zone === z}">${v.name}${n}</button>`;
   }).join('');
 }
 

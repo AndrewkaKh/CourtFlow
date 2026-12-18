@@ -1,5 +1,6 @@
 // Админка: вход менеджера и правка цен на аренду кортов.
 import { adminApi } from './api.js';
+import { toast as showToast } from './toast.js';
 import { hh, rub } from './format.js';
 
 const TARIFFS = {
@@ -97,7 +98,7 @@ function renderDayline() {
   $('dayline').innerHTML = Object.entries(ROWS).map(([row, name]) => `
     <div class="dl-block" data-row="${row}">
       <div class="dl-head"><b>${name}</b>
-        <span class="dl-acts">${row === 'weekends' ? '<button type="button" data-act="copy">Как в будни</button>' : ''}<button type="button" data-act="all">Весь день</button><button type="button" data-act="none">Очистить</button></span></div>
+        <span class="dl-acts">${row === 'weekends' ? '<button class="chip" type="button" data-act="copy">Как в будни</button>' : ''}<button class="chip" type="button" data-act="all">Весь день</button><button class="chip" type="button" data-act="none">Очистить</button></span></div>
       <div class="dl-cells" role="group" aria-label="Пиковые часы: ${name.toLowerCase()}" style="--n:${hours.length}">${hours.map((h, i) =>
         `<button type="button" data-hour="${h}" tabindex="${i ? -1 : 0}" aria-pressed="false" title="${hh(h)}–${hh(h + 1)}"
           aria-label="${hh(h)}–${hh(h + 1)}">${String(h).padStart(2, '0')}</button>`).join('')}</div>
@@ -166,15 +167,7 @@ function refresh() {
   return { changes, invalid };
 }
 
-let toastTimer = 0;
-function toast(text, bad = false) {
-  const t = $('toast');
-  t.textContent = text;
-  t.classList.toggle('bad', bad);
-  t.classList.add('on');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('on'), bad ? 6000 : 3500);
-}
+const toast = (text, bad = false) => showToast(text, { error: bad });
 
 // ---------- экраны ----------
 
