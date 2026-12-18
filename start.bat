@@ -1,14 +1,11 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-if not exist .venv (
-  echo Создаю виртуальное окружение...
-  python -m venv .venv || goto :error
-  .venv\Scripts\python -m pip install -r requirements-dev.txt || goto :error
-)
-if not exist .env copy .env.example .env >nul
-.venv\Scripts\python run.py
+rem Запуск сайта вместе с базой PostgreSQL. Нужен запущенный Docker Desktop.
+docker info >nul 2>&1 || goto :error
+echo Сайт откроется на http://127.0.0.1:8000  (остановить: Ctrl+C)
+docker compose up --build
 goto :eof
 :error
-echo Не получилось. Проверьте, что установлен Python 3.10+ и он есть в PATH.
+echo Не получилось. Установите и запустите Docker Desktop, затем попробуйте снова.
 pause

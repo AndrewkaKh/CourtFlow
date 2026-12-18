@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import Settings, load_settings
 from . import pricing
 from .courts import load_catalog
-from .db import connect, init_db
+from .db import connect
 from .payments import make_provider
 from .routes.admin import router as admin_router
 from .routes.api import router as api_router
@@ -22,9 +22,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="CourtFlow", version="0.1.0", docs_url="/api/docs", redoc_url=None)
     app.state.settings = settings
     app.state.provider = make_provider(settings)
-    init_db(settings.db_path)
     app.state.default_catalog = load_catalog(settings.courts_file)
-    conn = connect(settings.db_path)
+    # Цены из админки читаются из базы при запуске: таблицы к этому моменту созданы миграциями.
+    conn = connect(settings.database_url)
     try:
         app.state.catalog = pricing.apply(app.state.default_catalog, pricing.load(conn))
     finally:

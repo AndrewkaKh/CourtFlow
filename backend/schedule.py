@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import hashlib
-import sqlite3
 from datetime import date, datetime, timedelta, timezone
+
+import psycopg
 
 from .courts import Catalog
 
@@ -14,11 +15,11 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def expire_holds(conn: sqlite3.Connection) -> None:
+def expire_holds(conn: psycopg.Connection) -> None:
     """Неоплаченные брони, у которых истекло удержание, освобождают слот."""
     conn.execute(
-        "UPDATE bookings SET status='expired' WHERE status='pending' AND hold_until < ?",
-        (utcnow().isoformat(),),
+        "UPDATE bookings SET status='expired' WHERE status='pending' AND hold_until < %s",
+        (utcnow(),),
     )
 
 
@@ -34,34 +35,31 @@ def _demo_busy(court: dict, day: date, hour: int) -> bool:
     return roll < p
 
 
-def seed_demo_day(conn: sqlite3.Connection, catalog: Catalog, day: date) -> None:
+def seed_demo_day(conn: psycopg.Connection, catalog: Catalog, day: date) -> None:
     """Один раз на дату заполняет демо-брони (source='seed')."""
     iso = day.isoformat()
-    if conn.execute("SELECT 1 FROM seeded_dates WHERE date=?", (iso,)).fetchone():
+    if conn.execute("SELECT 1 FROM seeded_dates WHERE date=%s", (day,)).fetchone():
         return
-    now = utcnow().isoformat()
+    now = utcnow()
     rows = []
     for court in catalog.raw["courts"]:
         for hour in catalog.hours:
             if _demo_busy(court, day, hour):
                 bid = f"seed-{court['id']}-{iso}-{hour}"
-                rows.append((bid, "SEED", court["id"], iso, hour, "paid", "seed", now))
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        conn.executemany(
-            "INSERT OR IGNORE INTO bookings (id, code, court_id, date, hour, status, source, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                rows.append((bid, "SEED", court["id"], day, hour, "paid", "seed", now))
+    # Одна транзакция: либо весь день заполнен и отмечен, либо ничего.
+    # Два одновременных запроса не мешают друг другу: повторы молча пропускаются.
+    with conn.transaction(), conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO bookings (id, code, court_id, date, hour, status, source, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
             rows,
         )
-        conn.execute("INSERT OR IGNORE INTO seeded_dates (date) VALUES (?)", (iso,))
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
+        cur.execute("INSERT INTO seeded_dates (date) VALUES (%s) ON CONFLICT DO NOTHING", (day,))
 
 
 def availability(
-    conn: sqlite3.Connection,
+    conn: psycopg.Connection,
     catalog: Catalog,
     start: date,
     days: int,
@@ -72,13 +70,12 @@ def availability(
     Символ i соответствует часу open_hour + i."""
     dates = [start + timedelta(days=i) for i in range(days)]
     isos = [d.isoformat() for d in dates]
-    placeholders = ",".join("?" * len(isos))
     taken = {
-        (r["court_id"], r["date"], r["hour"])
+        (r["court_id"], r["date"].isoformat(), r["hour"])
         for r in conn.execute(
-            f"SELECT court_id, date, hour FROM bookings "
-            f"WHERE status IN ('pending','paid') AND date IN ({placeholders})",
-            isos,
+            "SELECT court_id, date, hour FROM bookings "
+            "WHERE status IN ('pending','paid') AND date = ANY(%s)",
+            (dates,),
         )
     }
     result: dict[str, dict[str, str]] = {}
@@ -98,5 +95,5 @@ def availability(
     return result
 
 
-def hold_deadline(minutes: int) -> str:
-    return (utcnow() + timedelta(minutes=minutes)).isoformat()
+def hold_deadline(minutes: int) -> datetime:
+    return utcnow() + timedelta(minutes=minutes)

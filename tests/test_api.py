@@ -1,21 +1,11 @@
 """Проверка основного сценария брони и защиты от двойной брони.
-Запуск: python -m pytest
+Запуск: docker compose up -d db, затем python -m pytest
 """
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
-from backend.config import load_settings
-from backend.main import create_app
-
-
-@pytest.fixture()
-def client(tmp_path):
-    settings = load_settings(db_path=tmp_path / "test.sqlite3", payment_provider="mock", demo_seed=False,
-                             admin_password="")
-    with TestClient(create_app(settings)) as c:
-        yield c
+from .conftest import make_client
 
 
 def future_slot(client):
@@ -76,8 +66,8 @@ def test_expired_hold_releases_slot(client):
     b = client.post("/api/bookings", json=booking_body(day, hour)).json()
     # Сдвигаем срок удержания в прошлое
     from backend.db import connect
-    conn = connect(client.app.state.settings.db_path)
-    conn.execute("UPDATE bookings SET hold_until='2000-01-01T00:00:00+00:00' WHERE id=?", (b["id"],))
+    conn = connect(client.app.state.settings.database_url)
+    conn.execute("UPDATE bookings SET hold_until='2000-01-01T00:00:00+00:00' WHERE id=%s", (b["id"],))
     conn.close()
     assert client.post(f"/api/bookings/{b['id']}/mock-pay").status_code == 409
     assert client.post("/api/bookings", json=booking_body(day, hour)).status_code == 201
@@ -117,10 +107,8 @@ PASSWORD = "secret-pass"
 
 
 @pytest.fixture()
-def admin(tmp_path):
-    settings = load_settings(db_path=tmp_path / "test.sqlite3", payment_provider="mock", demo_seed=False,
-                             admin_password=PASSWORD)
-    with TestClient(create_app(settings)) as c:
+def admin(clean_db):
+    with make_client(clean_db, admin_password=PASSWORD) as c:
         yield c
 
 
@@ -145,7 +133,7 @@ def test_admin_requires_login(admin):
     assert admin.get("/api/admin/pricing").status_code == 401
 
 
-def test_admin_changes_prices(admin, tmp_path):
+def test_admin_changes_prices(admin, clean_db):
     assert admin.post("/api/admin/login", json={"password": PASSWORD}).status_code == 200
     assert admin.get("/api/admin/session").json()["logged_in"] is True
 
@@ -162,9 +150,7 @@ def test_admin_changes_prices(admin, tmp_path):
     assert amount in (body["tariffs"]["padel"]["base"], body["tariffs"]["padel"]["peak"])
 
     # Цены переживают перезапуск сервера
-    settings = load_settings(db_path=tmp_path / "test.sqlite3", payment_provider="mock", demo_seed=False,
-                             admin_password=PASSWORD)
-    with TestClient(create_app(settings)) as again:
+    with make_client(clean_db, admin_password=PASSWORD) as again:
         assert again.get("/api/courts").json()["tariffs"] == body["tariffs"]
 
     # Сброс возвращает цены из data/courts.json
@@ -216,17 +202,14 @@ def test_legacy_peak_format_converted():
     assert normalize_peak({"weekdays": [9, 8, 8], "weekends": []}, 7, 23) == {"weekdays": [8, 9], "weekends": []}
 
 
-def test_legacy_stored_pricing_loads(tmp_path):
+def test_legacy_stored_pricing_loads(clean_db):
     import json
-    from backend.db import connect, init_db
-    db = tmp_path / "test.sqlite3"
-    init_db(db)
-    conn = connect(db)
+    from backend.db import connect
+    conn = connect(clean_db)
     old = {"tariffs": {"padel": {"base": 1000, "peak": 2000}}, "peak": {"from_hour": 20, "weekends": False}}
-    conn.execute("INSERT INTO pricing (id, data, updated_at) VALUES (1, ?, '2026-10-01T00:00:00')", (json.dumps(old),))
+    conn.execute("INSERT INTO pricing (id, data, updated_at) VALUES (1, %s, '2026-10-01T00:00:00+00:00')", (json.dumps(old),))
     conn.close()
-    settings = load_settings(db_path=db, payment_provider="mock", demo_seed=False, admin_password="")
-    with TestClient(create_app(settings)) as c:
+    with make_client(clean_db) as c:
         courts = c.get("/api/courts").json()
     assert courts["tariffs"]["padel"] == {"base": 1000, "peak": 2000}
     assert courts["peak"] == {"weekdays": [20, 21, 22], "weekends": [20, 21, 22]}

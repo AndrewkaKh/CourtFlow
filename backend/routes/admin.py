@@ -5,10 +5,11 @@ import hashlib
 import hmac
 import logging
 import secrets
-import sqlite3
 import time
 from collections import Counter
+from datetime import datetime
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
@@ -91,7 +92,7 @@ def hour_ranges(hours: list[int]) -> str:
     return ", ".join(out) or "нет"
 
 
-def pricing_out(request: Request, updated_at: str | None) -> dict:
+def pricing_out(request: Request, updated_at: datetime | None) -> dict:
     catalog = request.app.state.catalog
     default = request.app.state.default_catalog.raw
     return {
@@ -135,13 +136,13 @@ def logout(response: Response):
 # ---------- цены ----------
 
 @router.get("/pricing", dependencies=[Depends(require_admin)])
-def get_pricing(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+def get_pricing(request: Request, conn: psycopg.Connection = Depends(get_conn)):
     stored = pricing.load(conn)
     return pricing_out(request, stored and stored["updated_at"])
 
 
 @router.put("/pricing", dependencies=[Depends(require_admin)])
-def put_pricing(body: PricingIn, request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+def put_pricing(body: PricingIn, request: Request, conn: psycopg.Connection = Depends(get_conn)):
     catalog = request.app.state.catalog
     if set(body.tariffs) != set(catalog.raw["tariffs"]):
         raise HTTPException(422, "Нужно указать цены для всех тарифов")
@@ -160,7 +161,7 @@ def put_pricing(body: PricingIn, request: Request, conn: sqlite3.Connection = De
 
 
 @router.delete("/pricing", dependencies=[Depends(require_admin)])
-def reset_pricing(request: Request, conn: sqlite3.Connection = Depends(get_conn)):
+def reset_pricing(request: Request, conn: psycopg.Connection = Depends(get_conn)):
     pricing.clear(conn)
     request.app.state.catalog = request.app.state.default_catalog
     log.info("Цены сброшены к data/courts.json")
