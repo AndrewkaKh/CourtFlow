@@ -16,6 +16,8 @@ COPY frontend ./frontend
 RUN useradd --system --no-create-home app
 USER app
 
-ENV HOST=0.0.0.0 PORT=8000
+# Номер версии, который отвечает /health. CI подставляет номер коммита.
+ARG APP_VERSION=dev
+ENV HOST=0.0.0.0 PORT=8000 APP_VERSION=$APP_VERSION
 EXPOSE 8000
 CMD ["python", "run.py"]

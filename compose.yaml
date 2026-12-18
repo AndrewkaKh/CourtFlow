@@ -12,11 +12,11 @@ services:
       POSTGRES_DB: courtflow
     ports:
       # 5433, а не 5432: не мешает другой базе на этом компьютере.
-      - "127.0.0.1:5433:5432"
+      - '127.0.0.1:5433:5432'
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U courtflow -d courtflow"]
+      test: ['CMD-SHELL', 'pg_isready -U courtflow -d courtflow']
       interval: 3s
       timeout: 3s
       retries: 20
@@ -24,7 +24,7 @@ services:
   # Миграции применяются до запуска сервера.
   migrate:
     build: .
-    command: ["alembic", "upgrade", "head"]
+    command: ['alembic', 'upgrade', 'head']
     environment:
       DATABASE_URL: postgresql://courtflow:courtflow@db:5432/courtflow
     depends_on:
@@ -42,10 +42,16 @@ services:
       PORT: 8000
       DATABASE_URL: postgresql://courtflow:courtflow@db:5432/courtflow
     ports:
-      - "127.0.0.1:8000:8000"
-    # Сайт считается запущенным, когда отвечает API.
+      - '127.0.0.1:8000:8000'
+    # Сайт считается запущенным, когда /health отвечает, что сервер и база в порядке.
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/config', timeout=3)"]
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
       interval: 3s
       timeout: 5s
       retries: 20
