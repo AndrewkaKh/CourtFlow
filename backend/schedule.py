@@ -1,12 +1,12 @@
 """Расписание: занятость слотов, удержание на время оплаты, демо-занятость."""
+
 from __future__ import annotations
 
 import hashlib
 from datetime import date, datetime, timedelta, timezone
 
-import psycopg
-
 from .courts import Catalog
+from .db import Conn
 
 FREE, BUSY, PAST = "f", "b", "p"
 
@@ -15,7 +15,7 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def expire_holds(conn: psycopg.Connection) -> None:
+def expire_holds(conn: Conn) -> None:
     """Неоплаченные брони, у которых истекло удержание, освобождают слот."""
     conn.execute(
         "UPDATE bookings SET status='expired' WHERE status='pending' AND hold_until < %s",
@@ -35,7 +35,7 @@ def _demo_busy(court: dict, day: date, hour: int) -> bool:
     return roll < p
 
 
-def seed_demo_day(conn: psycopg.Connection, catalog: Catalog, day: date) -> None:
+def seed_demo_day(conn: Conn, catalog: Catalog, day: date) -> None:
     """Один раз на дату заполняет демо-брони (source='seed')."""
     iso = day.isoformat()
     if conn.execute("SELECT 1 FROM seeded_dates WHERE date=%s", (day,)).fetchone():
@@ -59,7 +59,7 @@ def seed_demo_day(conn: psycopg.Connection, catalog: Catalog, day: date) -> None
 
 
 def availability(
-    conn: psycopg.Connection,
+    conn: Conn,
     catalog: Catalog,
     start: date,
     days: int,
@@ -73,8 +73,7 @@ def availability(
     taken = {
         (r["court_id"], r["date"].isoformat(), r["hour"])
         for r in conn.execute(
-            "SELECT court_id, date, hour FROM bookings "
-            "WHERE status IN ('pending','paid') AND date = ANY(%s)",
+            "SELECT court_id, date, hour FROM bookings WHERE status IN ('pending','paid') AND date = ANY(%s)",
             (dates,),
         )
     }

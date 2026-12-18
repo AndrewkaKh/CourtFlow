@@ -1,0 +1,24 @@
+# Настройки инструментов проверки кода. Зависимости — в requirements*.txt.
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = [".venv", "node_modules"]
+
+[tool.ruff.lint]
+# E, F — ошибки и неиспользуемое; I — порядок импортов; B — частые ловушки; UP — устаревший синтаксис.
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+    "B008",  # Depends(...) в параметрах — обычная запись FastAPI
+    "B904",  # HTTPException из except: причина уже записана в журнал
+    "B905",  # zip() над списками одной длины
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]  # длинные строки с ожидаемыми значениями читаются лучше целиком
+
+[tool.mypy]
+python_version = "3.12"
+files = ["backend", "migrations", "tests", "run.py"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true

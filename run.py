@@ -1,4 +1,5 @@
 """Локальный запуск: python run.py"""
+
 import uvicorn
 
 from backend.config import load_settings
