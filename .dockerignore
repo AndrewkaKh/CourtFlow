@@ -7,3 +7,9 @@ __pycache__
 var
 tests
 node_modules
+e2e
+test-results
+playwright-report
+.github
+.mypy_cache
+.ruff_cache
