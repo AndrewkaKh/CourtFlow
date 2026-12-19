@@ -1,0 +1,101 @@
+# Подключается дополнительно к compose.yaml. Syslog отправляет сам Docker Engine.
+x-logs: &logs
+  driver: syslog
+  options: &syslog
+    syslog-address: 'udp://127.0.0.1:15140'
+    syslog-format: rfc5424micro
+    mode: non-blocking
+
+services:
+  app:
+    environment:
+      METRICS_PORT: '9100'
+    logging:
+      <<: *logs
+      options:
+        <<: *syslog
+        tag: courtflow-app
+  db:
+    depends_on: [alloy]
+    logging:
+      <<: *logs
+      options:
+        <<: *syslog
+        tag: courtflow-db
+  migrate:
+    command:
+      - sh
+      - -c
+      - |
+        echo "migration started"
+        if alembic upgrade head; then
+          echo "migration completed"
+        else
+          echo "migration failed" >&2
+          exit 1
+        fi
+    logging:
+      <<: *logs
+      options:
+        <<: *syslog
+        tag: courtflow-migrate
+
+  alloy:
+    image: grafana/alloy:v1.10.2
+    command: ['run', '--server.http.listen-addr=0.0.0.0:12345', '/etc/alloy/config.alloy']
+    ports:
+      - '127.0.0.1:15140:15140/udp'
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.5
+    command: ['-config.file=/etc/loki/courtflow.yaml']
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/courtflow.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_NAME: postgresql://courtflow:courtflow@db:5432/courtflow?sslmode=disable
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    ports:
+      - '127.0.0.1:9090:9090'
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yaml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/courtflow.json
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  loki-data:
