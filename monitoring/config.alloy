@@ -1,0 +1,53 @@
+// Docker передаёт только три сервиса из compose.monitoring.yaml.
+// Сокет Docker и журналы остальных контейнеров не подключаются.
+discovery.relabel "services" {
+  targets = []
+  rule {
+    source_labels = ["__syslog_message_app_name"]
+    regex         = "courtflow-(app|db|migrate)"
+    target_label  = "service"
+    replacement   = "$1"
+  }
+}
+
+loki.source.syslog "docker" {
+  listener {
+    address  = "0.0.0.0:15140"
+    protocol = "udp"
+    labels   = { project = "courtflow" }
+  }
+  relabel_rules = discovery.relabel.services.rules
+  forward_to    = [loki.process.safe.receiver]
+}
+
+// В хранилище отправляем только известные события. Не сохраняем SQL,
+// адреса клиентов, тела запросов и ответов платёжной системы, трассировки.
+loki.process "safe" {
+  stage.match {
+    selector = "{project=\"courtflow\",service!~\"app|db|migrate\"}"
+    action   = "drop"
+  }
+  stage.regex {
+    expression = `(?P<event>http method=[A-Z]+ route=[/a-z0-9_{}.-]+ status=[0-9]{3} duration_ms=[0-9.]+|Оплачена бронь|Неудачный вход в админку|Цены сброшены|Цены изменены|Application startup complete|Application shutdown complete|database system is ready to accept connections|database system is shut down|checkpoint complete|migration started|migration completed|migration failed)`
+  }
+  stage.regex {
+    expression = `(?P<severity>ERROR|FATAL|PANIC|WARNING)`
+  }
+  stage.template {
+    source   = "event"
+    template = "{{ if .Value }}{{ .Value }}{{ else if .severity }}{{ .severity }}{{ else }}skip{{ end }}"
+  }
+  stage.output {
+    source = "event"
+  }
+  stage.drop {
+    expression = "^skip$"
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

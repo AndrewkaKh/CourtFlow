@@ -1,0 +1,49 @@
+groups:
+  - name: courtflow
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Нет метрик от {{ $labels.job }} больше минуты'
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Экспортёр не может подключиться к PostgreSQL'
+      - alert: HealthCheckFailed
+        expr: time() - courtflow_last_healthy_timestamp_seconds > 45
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Минуту нет успешных ответов /health'
+      - alert: HighServerErrorRate
+        expr: |
+          sum(rate(courtflow_http_requests_total{route!="/health",status=~"5.."}[5m]))
+            / sum(rate(courtflow_http_requests_total{route!="/health"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Более 5% запросов завершаются ошибками 5xx'
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(courtflow_http_request_duration_seconds_bucket{route!="/health"}[5m])
+          )) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: '95-й процентиль времени ответа превышает секунду'
+      - alert: LogsDropped
+        expr: sum(increase(loki_write_dropped_entries_total[5m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Alloy не смог доставить часть логов в Loki'
