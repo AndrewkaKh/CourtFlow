@@ -1,11 +1,13 @@
 // Карта клуба: подложка по схеме кортов, корты поверх, перемещение, зум и наклон 2.5D.
 
+import { signs, surroundings } from './surroundings.js';
+
 const TILT = 36;
 export const ZONE_FRAMES = {
-  all: { name: 'Весь клуб', x: 40, y: 110, w: 1020, h: 2450 },
+  all: { name: 'Весь клуб', x: -610, y: 8, w: 3150, h: 3620 },
   k1: { name: 'Корпус 1', x: 70, y: 120, w: 970, h: 980 },
   k2: { name: 'Корпус 2', x: 60, y: 1310, w: 960, h: 600 },
-  out: { name: 'Улица', x: 70, y: 2010, w: 960, h: 540 },
+  out: { name: 'Улица', x: 0, y: 1930, w: 1020, h: 600 },
 };
 
 export const courtKind = (c) => (c.type === 'padel' ? 'padel' : c.surface);
@@ -41,28 +43,50 @@ function badgeMeta(c) {
 function courtSvg(c, label) {
   const { x, y, w, h } = c.shape;
   const m = badgeMeta(c);
-  return `<g class="court c-${courtKind(c)}" data-id="${c.id}" tabindex="0" role="button" aria-label="${label}">
+  return `<g class="court c-${courtKind(c)} ${c.indoor ? 'indoor' : 'outdoor'}" data-id="${c.id}" tabindex="0" role="button" aria-label="${label}">
     <rect class="side" x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="2"/>
     <g class="lift">
       <rect class="halo" x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="6"/>
       <rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>
       <g class="lines">${courtLines(c)}</g>
-      <rect class="hatch" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#hatch)"/>
+      <rect class="hatch" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#court-hatch)"/>
       <g class="bdg" transform="translate(${m.bx} ${m.by})"><circle class="badge" r="${m.r}"/><text class="num" y="1" style="font-size:${m.font}px">${c.number}</text></g>
     </g></g>`;
 }
 
-const parking = (x, y) => `<g class="park" transform="translate(${x} ${y})"><rect x="-30" y="-30" width="60" height="60" rx="10"/><text x="0" y="13">P</text></g><text class="m-label" x="${x}" y="${y + 56}">Парковка</text>`;
+// Край асфальта на аэрофото — y=2194. Переносим площадку и павильон
+// вместе с кликабельными кортами. №28 отдельно, у парковки.
+const outdoorShift = { x: -24, y: -57 };
+function onPlan(court) {
+  if (court.zone !== 'out') return court;
+  if (court.id === 'padel-28') return { ...court, shape: { x: 42, y: 1992, w: 82, h: 164 } };
+  const { x, y } = court.shape;
+  return { ...court, shape: { ...court.shape, x: x + outdoorShift.x, y: y + outdoorShift.y } };
+}
 
-// Подложка — здания и зоны, нарисованные по схеме кортов клуба.
-const BACKGROUND = `
-<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid-line" d="M40 0H0V40"/></pattern>
-<pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-line" width="5" height="14"/></pattern></defs>
-<rect class="g-ground" x="-600" y="-500" width="2300" height="3700"/>
-<rect x="-600" y="-500" width="2300" height="3700" fill="url(#grid)"/>
-<path class="walk" d="M235 1072V1365M270 1072V1365M868 1072V1365"/>
+// На общем плане текст не поместится внутри небольших помещений.
+// Точки остаются в пределах соответствующих площадок.
+const facilityCallouts = `
+<g class="facility-callouts">
+  <path d="M706 1003L758 1041H1150L1225 1116H1520
+    M171 1665H-110 M315 1834H40L-30 1904H-110
+    M947 1773H1130L1240 1663H1520 M605 1830H1420"/>
+  <circle cx="706" cy="1003" r="15"/>
+  <circle cx="171" cy="1665" r="15"/>
+  <circle cx="315" cy="1834" r="15"/>
+  <circle cx="947" cy="1773" r="15"/>
+  <circle cx="605" cy="1830" r="15"/>
+  <text x="1550" y="1140">Настольный теннис</text>
+  <text x="-136" y="1689" text-anchor="end">Бассейн 25 м</text>
+  <text x="-136" y="1890" text-anchor="end">Мини-теннис<tspan x="-136" dy="76">у кафе</tspan></text>
+  <text x="1550" y="1687">Стенка</text>
+  <text x="1450" y="1854">Тренажёрный зал</text>
+</g>`;
+
+// Штриховка занятости корта. Своё имя: в окружении клуба есть штриховка разметки парковки.
+const BACKGROUND = `<defs><pattern id="court-hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-line" width="5" height="14"/></pattern></defs>` + surroundings + `
 <text class="m-zone" x="95" y="150">Корпус 1</text>
-<rect class="b-side" x="95" y="1055" width="920" height="16"/>
+
 <rect class="b-base" x="95" y="175" width="920" height="880"/>
 <rect class="f-pad" x="100" y="192" width="178" height="345"/>
 <rect class="f-floor" x="305" y="185" width="705" height="358"/>
@@ -71,7 +95,11 @@ const BACKGROUND = `
 <rect class="f-pad" x="378" y="944" width="212" height="76"/>
 <rect class="f-pad" x="660" y="938" width="352" height="114"/>
 <rect class="f-teal" x="668" y="978" width="76" height="50"/>
-<text class="m-small" x="706" y="1044">Настольный теннис</text>
+<path class="facility-lines" d="M679 987H733V1019H679Z M706 987V1019 M679 1003H733"/>
+<g class="facility-label">
+  <text x="747" y="966" textLength="150" lengthAdjust="spacingAndGlyphs">Настольный теннис</text>
+  <text x="787" y="1010" class="floor-number">1 этаж</text>
+</g>
 <rect class="b-wall" x="95" y="175" width="920" height="880"/>
 <text class="m-label" x="190" y="186">Падел</text>
 <text class="m-label" x="657" y="180">Падел</text>
@@ -79,31 +107,40 @@ const BACKGROUND = `
 <text class="m-label" x="657" y="575">Большой теннис</text>
 <text class="m-label" x="484" y="940">Одиночный падел, 2 этаж</text>
 <text class="m-label" x="920" y="934">Падел, 1 этаж</text>
-${parking(552, 1210)}
+
 <text class="m-zone" x="80" y="1335">Корпус 2</text>
-<rect class="b-side" x="80" y="1880" width="915" height="16"/>
-<rect class="b-base" x="80" y="1365" width="915" height="515"/>
+
+<path class="b-base" d="M80 1365H995V1812H873V1880H634V1910H440V1880H205V1812H80Z"/>
 <rect class="f-floor" x="85" y="1370" width="174" height="415"/>
 <rect class="f-floor" x="265" y="1370" width="726" height="358"/>
 <rect class="f-water" x="96" y="1556" width="150" height="218"/>
 <path d="M96 1556q9-12 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0" fill="none" style="stroke:var(--map-text-on-color)" stroke-width="3"/>
-<text class="m-small" x="171" y="1670" style="font-size:15px">Бассейн 25 м</text>
-<rect class="f-floor" x="345" y="1750" width="535" height="120"/>
-<text class="m-small" x="612" y="1815" style="font-size:15px">Тренажёрный зал, 3 этаж</text>
+<path class="f-floor" d="M390 1750H865V1870H345V1798H390Z"/>
 <rect class="f-teal" x="290" y="1798" width="50" height="72"/>
+<path class="facility-lines" d="M300 1806H330V1862H300Z M300 1834H330 M300 1818H330 M300 1850H330 M315 1818V1850"/>
 <rect class="f-pad" x="905" y="1742" width="84" height="62"/>
-<text class="m-small" x="947" y="1777">Стенка</text>
-<rect class="b-wall" x="80" y="1365" width="915" height="515"/>
+<g class="facility-label">
+  <text x="171" y="1660" fill="var(--court-num)">Бассейн 25 м<tspan class="floor-number" x="171" dy="28">1 этаж</tspan></text>
+  <text x="605" y="1806">Тренажёрный зал<tspan class="floor-number" x="605" dy="28">3 этаж</tspan></text>
+  <text x="321" y="1754" fill="var(--ink)">Мини-теннис<tspan class="floor-number" x="321" dy="26">у кафе · 2 этаж</tspan></text>
+  <text x="947" y="1781">Стенка</text>
+</g>
+<path class="b-wall" d="M80 1365H995V1812H873V1880H634V1910H440V1880H205V1812H80Z"/>
 <text class="m-label" x="628" y="1360">Большой теннис, грунт</text>
 <text class="m-label" x="169" y="1360">2 этаж</text>
-${parking(552, 1990)}
-<text class="m-zone" x="80" y="2050">Улица</text>
-<rect class="f-plaza" x="80" y="2066" width="940" height="478" rx="18"/>
-<rect class="b-side" x="398" y="2410" width="297" height="12"/>
+
+<rect class="outdoor-site" x="30" y="1980" width="106" height="188" rx="5"/>
+<path fill="var(--map-glazing)" d="M515 1906h42v8h-42ZM384 1051h60v8h-60Z"/>
+<g transform="translate(${outdoorShift.x} ${outdoorShift.y})">
+<rect x="365" y="2248" width="370" height="190" fill="var(--map-lot)"/>
+<path class="outdoor-site" d="M84 2251H373V2431H724V2251H1014V2539H84Z" stroke-linejoin="round"/>
 <rect class="b-base" x="398" y="2268" width="297" height="142"/>
 <rect class="b-base" x="488" y="2250" width="117" height="20"/>
 <rect class="b-wall" x="398" y="2268" width="297" height="142"/>
-<text class="m-label" x="546" y="2200">Открытые падел-корты</text>`;
+<path fill="var(--map-glazing)" d="M539 2248h42v8h-42Z"/>
+<text class="m-label" x="546" y="2345">Открытые падел-корты</text>
+</g>
+${facilityCallouts}`;
 
 // Самый мелкий текст на карте, в пикселях экрана.
 const MIN_TEXT = 12;
@@ -125,7 +162,10 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
     const b = ZONE_FRAMES[z];
     return `<text class="z-big" x="${b.x + b.w / 2}" y="${b.y + b.h / 2}">${b.name}</text>`;
   }).join('');
-  svg.innerHTML = BACKGROUND + courts.map((c) => courtSvg(c, label(c))).join('') + zoneLabels;
+  courts = courts.map(onPlan);
+  svg.innerHTML = `<g class="site-plan">${BACKGROUND}<g class="signs"></g>${courts.map((c) => courtSvg(c, label(c))).join('')}</g>${zoneLabels}`;
+  const plan = svg.querySelector('.site-plan');
+  const markers = svg.querySelector('.signs');
   const els = {}, badges = {}, meta = {};
   svg.querySelectorAll('.court').forEach((g) => { els[g.dataset.id] = g; badges[g.dataset.id] = g.querySelector('.bdg'); });
   for (const c of courts) meta[c.id] = badgeMeta(c);
@@ -137,6 +177,8 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
   // На телефоне карта стартует видом сверху: номера не сплющены, по корту проще попасть.
   let d3 = !mobile();
   stage.style.setProperty('--tilt', d3 ? TILT + 'deg' : '0deg');
+  // Боковая грань корта видна только в перспективе.
+  stage.classList.toggle('is-3d', d3);
   let zone = 'k1';
   // Часть карты, занятая кнопками (справа) и шторкой (снизу): зона вписывается в оставшееся место.
   const inset = { right: 0, bottom: 0 };
@@ -152,13 +194,15 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
   const clampK = (k) => Math.min(kMax(), Math.max(kMin(), k));
 
   // Подписи и номера держат размер на экране: при отдалении растут в единицах чертежа.
-  let labelK = 0;
+  let labelK = 0, signsFar = null;
   function scaleLabels() {
     const k = V.k;
     labelK = k;
+    // Общий план: подписи помещений выносятся за здания, знаки и названия улиц крупнее.
+    plan.classList.toggle('compact', k < 0.25);
+    if (signsFar !== k < FAR_K) { signsFar = k < FAR_K; markers.innerHTML = signs(signsFar); }
     // Номера были бы мельче 8 px — это обзор: вместо номеров показываем названия корпусов.
     svg.classList.toggle('far', k < FAR_K);
-    svg.classList.toggle('no-small', k < 0.75);
     svg.style.setProperty('--lbl', (Math.max(15, MIN_TEXT / k)).toFixed(1));
     svg.style.setProperty('--zlbl', (Math.max(30, 16 / k)).toFixed(1));
     svg.style.setProperty('--zbig', (22 / k).toFixed(1));
@@ -217,6 +261,7 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
 
   function setTilt(on) {
     d3 = on;
+    stage.classList.toggle('is-3d', on);
     stage.style.setProperty('--tilt', on ? TILT + 'deg' : '0deg');
   }
 

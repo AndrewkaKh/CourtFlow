@@ -383,7 +383,13 @@ async function main() {
   bindEvents();
   S.loading = false;
   update();
-  requestAnimationFrame(() => { map.fitZone('k1', false); centerDay(false); });
+  // Ссылка вида /#out открывает нужную зону клуба.
+  function showLinkedZone() {
+    const zone = location.hash.slice(1);
+    map.fitZone(Object.hasOwn(ZONE_FRAMES, zone) ? zone : 'k1', false);
+  }
+  window.addEventListener('hashchange', showLinkedZone);
+  requestAnimationFrame(() => { showLinkedZone(); centerDay(false); });
 
   const resumeId = new URLSearchParams(location.search).get('booking');
   if (resumeId) resumeFromPayment(resumeId);

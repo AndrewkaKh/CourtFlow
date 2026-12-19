@@ -172,3 +172,68 @@ test('страницы документов: до подвала можно до
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.locator('.page .foot-links a').first()).toBeInViewport();
 });
+
+// Окружение клуба на карте: дороги, парковка, остановки, подписи помещений.
+for (const width of [390, 1280]) {
+  test(`Обзор клуба и переход к кортам, ${width} px`, async ({ page }) => {
+    const phone = width <= 820;
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#all', { waitUntil: 'networkidle' });
+    // На телефоне зону выбирают в списке, на компьютере — чипами.
+    const openZone = (zone) =>
+      phone ? page.locator('#zoneSel').selectOption(zone) : page.locator(`#zones [data-zone="${zone}"]`).click();
+    if (phone) await expect(page.locator('#zoneSel')).toHaveValue('all');
+    else await expect(page.locator('#zones [data-zone="all"]')).toHaveAttribute('aria-pressed', 'true');
+
+    const map = page.locator('#map');
+    await expect(map).toHaveClass(/far/);
+    await expect(map.getByText('Малая Летовская улица', { exact: true })).toHaveCount(2);
+    await expect(map.getByText('Новомихайловское шоссе')).toBeVisible();
+    await expect(map.locator('.map-sign title')).toHaveCount(3);
+    await expect(map.locator('.bus-stop')).toHaveCount(2);
+    const callouts = map.locator('.facility-callouts text');
+    await expect(callouts).toHaveCount(5);
+    for (const name of ['Настольный теннис', 'Бассейн 25 м', 'Мини-теннис', 'Стенка', 'Тренажёрный зал']) {
+      await expect(callouts.filter({ hasText: name })).toBeVisible();
+    }
+    // Корпуса на общем плане подписаны крупно, номера кортов скрыты.
+    await expect(map.locator('.z-big')).toHaveCount(3);
+    await expect(map.locator('.z-big').first()).toBeVisible();
+    await expect(map.locator('.court .bdg').first()).toBeHidden();
+    await shot(page, `club-${width}`);
+
+    // Боковая грань корта видна только в перспективе. На телефоне карта стартует видом сверху.
+    const tilt = page.locator('#t3d');
+    const side = map.locator('.court .side').first();
+    if (phone) {
+      await expect(side).toBeHidden();
+      await tilt.click();
+    }
+    await expect(tilt).toHaveText('2D');
+    await expect(side).toBeVisible();
+    await expect(page.locator('#plane')).toHaveCSS('transform', /^matrix3d/);
+    await tilt.click();
+    await expect(tilt).toHaveText('3D');
+    await expect(side).toBeHidden();
+
+    await openZone('out');
+    await expect(map.locator('[data-id="padel-28"] .top')).toHaveAttribute('y', '1992');
+    await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('height', '172');
+    await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('y', '2205');
+    await expect(map.locator('.court.outdoor.c-padel')).toHaveCount(11);
+    await shot(page, `outdoor-${width}`);
+
+    await openZone('k1');
+    await expect(map).not.toHaveClass(/far/);
+    await expect(map.locator('.court').first()).toBeInViewport();
+    await expect(map.locator('.facility-callouts')).toBeHidden();
+    const labels = map.locator('.facility-label text');
+    await expect(labels.filter({ hasText: 'Настольный теннис' })).toBeVisible();
+    await openZone('k2');
+    for (const name of [/Бассейн 25 м.*1 этаж/, /Мини-теннис.*у кафе.*2 этаж/, /Тренажёрный зал.*3 этаж/, /Стенка/]) {
+      await expect(labels.filter({ hasText: name })).toBeVisible();
+    }
+    await shot(page, `facilities-${width}`);
+  });
+}

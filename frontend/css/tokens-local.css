@@ -19,18 +19,26 @@
   --fs-h1: 32px;
 
   /* Карта клуба: земля, здания, покрытия кортов */
-  --map-grid: rgb(30 60 90 / 0.06);
-  --hall: #cbd3da;
+  --map-grass: #dfeddb;
+  --map-fence: #1b674f;
+  --map-leaf: #95c495;
+  --map-crown: #b0d7a4;
+  --map-shade: rgb(45 91 61 / 15%);
+  --map-asphalt: #9baabc;
+  --map-lot: #c4cbd0;
+  --map-sign: #165fce;
+  --map-glazing: #4787aa;
+  --map-paving: #d3d4ca;
+  --map-hatch: #db846c;
+  --hall: #e5ebf1;
   --wall: #97a5b2;
-  --wall-side: #7d8b99;
-  --plaza: #d6dce0;
   --floor: #2c9873;
-  --pad-floor: #1f55b5;
+  --pad-floor: #2158a6;
   --teal: #2bb3b1;
   --water: #5bb8e6;
   --padel: #2f72e4;
   --padel-side: #1c4a9e;
-  --hard: #1e4c9e;
+  --hard: #193e80;
   --hard-side: #12316a;
   --clay: #d5764c;
   --clay-side: #9f502d;
@@ -56,11 +64,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --map-grid: rgb(160 190 220 / 0.05);
-    --hall: #223140;
+    --map-grass: #19372e;
+    --map-paving: #475550;
+    --map-hatch: #ba604d;
+    --map-fence: #60a88a;
+    --map-leaf: #34624b;
+    --map-crown: #48785c;
+    --map-asphalt: #66798e;
+    --map-lot: #4c5968;
+    --hall: #27384b;
     --wall: #3b4c5e;
-    --wall-side: #2a3847;
-    --plaza: #18232f;
     --floor: #1f7356;
     --pad-floor: #1a4590;
   }
