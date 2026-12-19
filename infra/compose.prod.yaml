@@ -1,0 +1,91 @@
+# Сайт брони на сервере. Лежит в /srv/courtflow вместе с файлами:
+#   .env         настройки и секреты, пишет человек по образцу env.example
+#   release.env  какая версия запущена сейчас, пишет deploy.sh
+# На сервере вместо «docker compose» — обёртка ./dc. Порядок установки — docs/server.md.
+name: courtflow
+
+x-app: &app
+  # Образ, который CI собрал из одного коммита main и опубликовал в GHCR.
+  image: ghcr.io/andrewkakh/courtflow:${IMAGE_TAG}
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '5'
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: courtflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: courtflow
+    # Порт наружу не открыт: база доступна только сайту брони.
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U courtflow -d courtflow']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [internal]
+    logging: *logging
+
+  # Запускает deploy.sh перед стартом новой версии.
+  migrate:
+    <<: *app
+    restart: 'no'
+    command: ['alembic', 'upgrade', 'head']
+    environment:
+      DATABASE_URL: postgresql://courtflow:${POSTGRES_PASSWORD}@db:5432/courtflow
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    profiles: [migrate]
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATABASE_URL: postgresql://courtflow:${POSTGRES_PASSWORD}@db:5432/courtflow
+      # Что отвечает /health: по нему видно, какая версия запущена.
+      APP_VERSION: ${APP_VERSION}
+      # Адрес посетителя сайт берёт из X-Forwarded-For и верит ему только от Caddy
+      # турнирного сайта (сеть padel_courts). По адресу считается ограничение частоты входа.
+      FORWARDED_ALLOW_IPS: 172.30.1.0/24
+    # Порты наружу не открыты: посетители приходят через Caddy турнирного сайта.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      internal:
+      # Под этим именем сайт находит Caddy турнирного сайта (web/Caddyfile в его репозитории).
+      proxy:
+        aliases: [courtflow]
+
+networks:
+  internal:
+  # Единственное общее с турнирным сайтом: в этой сети только его Caddy и этот сайт.
+  # Сеть создаёт выкладка турнирного сайта, поэтому он ставится первым.
+  proxy:
+    name: padel_courts
+    external: true
+
+volumes:
+  db-data:

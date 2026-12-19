@@ -1,0 +1,7 @@
+#!/bin/bash
+# «docker compose» для этого сервера: нужные файлы, из любой папки.
+#   /srv/courtflow/dc ps
+#   /srv/courtflow/dc logs -f app
+set -euo pipefail
+cd "$(dirname "$0")"
+exec docker compose --env-file .env --env-file release.env -f compose.prod.yaml "$@"
