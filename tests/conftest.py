@@ -41,10 +41,19 @@ def database_url() -> str:
     return TEST_DATABASE_URL
 
 
-def make_client(database_url: str, admin_password: str = "") -> TestClient:
-    settings = load_settings(
-        database_url=database_url, payment_provider="mock", demo_seed=False, admin_password=admin_password
+def make_client(database_url: str, admin_password: str = "", **extra) -> TestClient:
+    values = dict(
+        database_url=database_url,
+        payment_provider="mock",
+        demo_seed=False,
+        admin_password=admin_password,
+        # Настройки входа из .env разработчика на тесты не влияют.
+        public_url="http://127.0.0.1:8000",
+        telegram_login_bot_token="",
+        dev_login=False,
     )
+    values.update(extra)
+    settings = load_settings(**values)
     return TestClient(create_app(settings))
 
 
@@ -52,7 +61,10 @@ def make_client(database_url: str, admin_password: str = "") -> TestClient:
 def clean_db(database_url) -> str:
     """Пустые таблицы перед каждым тестом."""
     with psycopg.connect(database_url, autocommit=True) as conn:
-        conn.execute("TRUNCATE bookings, seeded_dates, pricing")
+        conn.execute(
+            "TRUNCATE bookings, seeded_dates, pricing, users, sessions, login_attempts, telegram_login_uses "
+            "RESTART IDENTITY CASCADE"
+        )
     return database_url
 
 
