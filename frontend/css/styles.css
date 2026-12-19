@@ -33,7 +33,16 @@ header.top :focus-visible{outline-color:var(--on-brand)}
 .toptabs a:hover{color:var(--on-brand);background:color-mix(in srgb,var(--on-brand) 8%,transparent)}
 .toptabs a[aria-current="page"]{color:var(--on-ball);background:var(--ball)}
 @media (min-width:821px){.toptabs{display:flex}}
-@media (max-width:820px){.logo small{display:none}}
+/* На телефоне из вкладок остаётся только ссылка на турниры: текущий раздел и так на экране. */
+@media (max-width:820px){
+  .logo small{display:none}
+  .toptabs{display:flex;margin-left:auto}
+  .toptabs a[aria-current="page"]{display:none}
+  .toptabs a{padding:0 12px}
+  .top-r{margin-left:0}
+  .top-r:has(> [hidden]:only-child){display:none}
+}
+@media (max-width:480px){.toptabs a{justify-content:center;min-width:44px;padding:0}.toptabs a span{display:none}}
 
 /* Подвал: две мелкие строки на телефоне, одна на компьютере. */
 .foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px 16px;margin-top:32px;padding:12px 0 0;

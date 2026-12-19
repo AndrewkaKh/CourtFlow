@@ -132,7 +132,10 @@ test('кнопки, чипы и поля не ниже 44 px', async ({ page }) 
   expect(low).toEqual([]);
 });
 
-test('со страниц нет ссылок на другие сайты', async ({ page }) => {
+// Единственный сайт, на который ведут ссылки, — турнирная платформа «Лига Padel» (лига-падел.рф).
+const TOURNAMENTS = 'https://xn----7sbbjigpxh0b.xn--p1ai';
+
+test('ссылки наружу ведут только на турнирную платформу', async ({ page }) => {
   for (const path of ['/', '/offer.html', '/privacy.html', '/contacts.html']) {
     await page.goto(path, { waitUntil: 'networkidle' });
     const outside = await page.evaluate(() =>
@@ -140,7 +143,8 @@ test('со страниц нет ссылок на другие сайты', asy
         .map((a) => a.href)
         .filter((href) => new URL(href).origin !== location.origin),
     );
-    expect(outside, `ссылки наружу на ${path}`).toEqual([]);
+    expect(outside.length, `ссылка на турниры на ${path}`).toBeGreaterThan(0);
+    for (const href of outside) expect(new URL(href).origin, `ссылка наружу на ${path}`).toBe(TOURNAMENTS);
   }
 });
 
@@ -148,18 +152,36 @@ test('на компьютере вкладки в шапке, нижнего м�
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('header.top .toptabs a[aria-current="page"]')).toHaveText('Корты');
+  await expect(page.locator('header.top .toptabs a')).toHaveText(['Корты', 'Турниры']);
+  await expect(page.locator('header.top .toptabs a').last()).toHaveAttribute('href', TOURNAMENTS + '/');
   await expect(page.locator('.tabbar')).toHaveCount(0);
   await expect(page.locator('.app > .foot')).toBeVisible();
   await expect(page.locator('.app > .foot a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
+});
+
+test('шапка с ссылкой на турниры помещается на узком телефоне', async ({ page }) => {
+  for (const path of ['/', '/contacts.html']) {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const link = page.getByRole('link', { name: 'Турниры «Лига Padel»' });
+    const box = await link.boundingBox();
+    expect(box.width, 'нажимаемое не уже 44 px').toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width, 'ссылка не выходит за экран').toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
 });
 
 test('на телефоне нижнего меню нет, подвал — в конце шторки', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.locator('.court').first().waitFor();
-  // Раздел на сайте один, поэтому меню из одной вкладки не показываем.
+  // Раздел на сайте один, поэтому нижнего меню нет. В шапке — только ссылка на турниры.
   await expect(page.locator('.tabbar')).toHaveCount(0);
-  await expect(page.locator('header.top .toptabs')).toBeHidden();
+  await expect(page.locator('header.top .toptabs a[aria-current="page"]')).toBeHidden();
+  const tournaments = page.getByRole('link', { name: 'Турниры «Лига Padel»' });
+  await expect(tournaments).toBeVisible();
+  await expect(tournaments).toHaveAttribute('href', TOURNAMENTS + '/');
   await page.locator('#sheetHandle').click();
   await expect(page.locator('#panel')).toHaveAttribute('data-snap', 'half');
   await expect(page.locator('#panel .foot-sheet a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
