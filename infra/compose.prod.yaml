@@ -4,8 +4,7 @@
 # На сервере вместо «docker compose» — обёртка ./dc. Порядок установки — docs/server.md.
 name: courtflow
 
-x-app: &app
-  # Образ, который CI собрал из одного коммита main и опубликовал в GHCR.
+x-app: &app # Образ, который CI собрал из одного коммита main и опубликовал в GHCR.
   image: ghcr.io/andrewkakh/courtflow:${IMAGE_TAG}
   logging: &logging
     driver: json-file
