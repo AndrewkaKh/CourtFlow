@@ -11,6 +11,25 @@ log = logging.getLogger("courtflow.http")
 METHODS = {"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"}
 
 
+# Страницы документации API: у них нет шаблона FastAPI, но адреса постоянные.
+DOCS = {"/api/docs", "/api/openapi.json"}
+
+
+def route_label(scope: Scope) -> str:
+    """Шаблон маршрута вместо адреса: в метку не попадают идентификаторы и произвольные URL."""
+    # После маршрутизации доступен шаблон FastAPI. У статики шаблона нет.
+    endpoint = scope.get("route")
+    if isinstance(endpoint, APIRoute):
+        return endpoint.path
+    path = scope.get("path", "")
+    if path in DOCS:
+        return "docs"
+    # Несуществующий адрес API — не статика: иначе ошибки API прячутся среди файлов сайта.
+    if path == "/api" or path.startswith("/api/"):
+        return "unknown"
+    return "static"
+
+
 class HttpMetrics:
     def __init__(self, app: ASGIApp, registry: CollectorRegistry):
         self.app = app
@@ -45,9 +64,7 @@ class HttpMetrics:
         finally:
             self.active.dec()
             elapsed = perf_counter() - start
-            # После маршрутизации доступен шаблон FastAPI. У статики нет шаблона.
-            endpoint = scope.get("route")
-            route = endpoint.path if isinstance(endpoint, APIRoute) else "static"
+            route = route_label(scope)
             method = scope["method"] if scope["method"] in METHODS else "OTHER"
             self.requests.labels(method, route, str(status)).inc()
             self.duration.labels(route).observe(elapsed)

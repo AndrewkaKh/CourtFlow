@@ -57,3 +57,34 @@ def test_unhandled_error_is_counted(caplog):
     assert registry.get_sample_value("courtflow_http_requests_total", labels) == 1
     assert "status=500" in caplog.text
     assert "private message" not in caplog.text
+
+
+def test_unknown_api_address_is_not_static(caplog):
+    app = FastAPI(docs_url="/api/docs", openapi_url="/api/openapi.json")
+    registry = CollectorRegistry()
+    app.add_middleware(HttpMetrics, registry=registry)
+
+    @app.get("/api/courts")
+    def courts():
+        return []
+
+    with caplog.at_level(logging.INFO, logger="courtflow.http"), TestClient(app) as client:
+        assert client.get("/api/private-nope?phone=999999").status_code == 404
+        assert client.post("/api/courts/private-id").status_code == 404
+        assert client.get("/styles-private.css").status_code == 404
+        assert client.get("/api/docs").status_code == 200
+
+    def count(route, status):
+        labels = {"method": "GET", "route": route, "status": status}
+        return registry.get_sample_value("courtflow_http_requests_total", labels)
+
+    assert count("unknown", "404") == 1
+    assert count("static", "404") == 1
+    assert count("docs", "200") == 1
+    assert registry.get_sample_value(
+        "courtflow_http_requests_total", {"method": "POST", "route": "unknown", "status": "404"}
+    )
+    assert "route=unknown status=404" in caplog.text
+    for output in (caplog.text, generate_latest(registry).decode()):
+        assert "private" not in output
+        assert "999999" not in output

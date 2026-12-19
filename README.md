@@ -48,6 +48,7 @@ docker compose up --build
 4. Журнал находится внизу дашборда. Для поиска откройте Explore → Loki.
    Запрос `{project="courtflow", service="app"} |= "status=5"` покажет ошибки HTTP 5xx.
    Доступные значения `service` — `app`, `db`, `migrate`.
+   В `route` — шаблон маршрута; `static` — файлы сайта, `unknown` — несуществующий адрес внутри `/api`.
 
 Prometheus опрашивает источники каждые 15 секунд. Метрики приложения доступны внутри сети
 Compose на `app:9100/metrics`, данные PostgreSQL отдаёт postgres-exporter.

@@ -27,6 +27,11 @@ loki.process "safe" {
     selector = "{project=\"courtflow\",service!~\"app|db|migrate\"}"
     action   = "drop"
   }
+  // Попытка занять уже занятый слот — штатная защита от двойной брони (ответ 409),
+  // а не ошибка базы: PostgreSQL пишет её как ERROR, в журнал её не берём.
+  stage.drop {
+    expression = "one_active_booking_per_slot"
+  }
   stage.regex {
     expression = `(?P<event>http method=[A-Z]+ route=[/a-z0-9_{}.-]+ status=[0-9]{3} duration_ms=[0-9.]+|Оплачена бронь|Неудачный вход в админку|Цены сброшены|Цены изменены|Application startup complete|Application shutdown complete|database system is ready to accept connections|database system is shut down|checkpoint complete|migration started|migration completed|migration failed)`
   }
