@@ -47,15 +47,23 @@ for (const { width, scheme } of RUNS) {
     const bad = [];
 
     // Завтра: сегодня вечером свободных слотов может уже не быть.
-    await page.locator('#days .chip').nth(1).click();
+    await page.locator('#days .date').nth(1).click();
     bad.push(...(await check(page, `1-home-${tag}`)));
 
+    // Запасной вид «Списком» и окно выбора времени.
+    await page.locator('#listBtn').click();
+    bad.push(...(await check(page, `1b-list-${tag}`)));
+    await page.locator('#listBtn').click();
+    await page.locator('#timeBtn').click();
+    bad.push(...(await check(page, `1c-time-${tag}`)));
+    await page.locator('#timeDlg [data-close]').click();
+
     if (phone) {
-      await page.locator('.handle').click();
+      await page.locator('#sheetHandle').click();
       bad.push(...(await check(page, `2-list-${tag}`)));
     }
 
-    await page.locator('[data-act="pick"]').first().click();
+    await page.locator('#panel [data-act="pick"]').first().click();
     await expect(page.locator('[data-act="to-form"]')).toBeVisible();
     bad.push(...(await check(page, `3-court-${tag}`)));
 
