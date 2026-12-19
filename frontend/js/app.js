@@ -1,13 +1,15 @@
 // Точка входа: состояние страницы и связка карты, фильтров и панели брони.
 import { api } from './api.js';
 import { goal, initMetrika } from './analytics.js';
-import { dayLong, dayShort, hh, rub } from './format.js';
+import { dayLong, dayParts, hh, rub } from './format.js';
 import { createMap, ZONE_FRAMES } from './map.js';
-import { renderPanel } from './panel.js';
+import { renderList, renderPanel, STATE_TEXT } from './panel.js';
+import { createSheet } from './sheet.js';
 import { createStore } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const panel = $('panel'), daysEl = $('days'), hourEl = $('hour'), countEl = $('count'), zonesEl = $('zones');
+const panel = $('panel'), panelIn = $('panelIn'), daysEl = $('days'), countEl = $('count'), zonesEl = $('zones');
+const zoneSel = $('zoneSel'), clist = $('clist'), timeDlg = $('timeDlg');
 
 const S = {
   type: 'all', day: 0, hour: null,
@@ -15,7 +17,8 @@ const S = {
   booking: null, error: '', busy: false, loading: true, holdLeft: '',
   contact: loadContact(),
 };
-let store, map, config, holdTimer = null;
+let store, map, config, sheet, holdTimer = null;
+let listMode = false;
 
 // ---------- контакты запоминаются в браузере, чтобы не вводить заново ----------
 function loadContact() {
@@ -28,17 +31,50 @@ function saveContact() {
 
 const visible = (c) => S.type === 'all' || c.type === S.type;
 
+/** Доступность корта для карты и списка: в выбранный час — свободен или занят; без часа — по всему дню. */
+function courtState(c) {
+  if (S.hour != null) return store.status(c.id, S.day, S.hour) === 'free' ? 'free' : 'busy';
+  const left = store.hours.map((h) => store.status(c.id, S.day, h)).filter((s) => s !== 'past');
+  const free = left.filter((s) => s === 'free').length;
+  return !free ? 'busy' : free === left.length ? 'free' : 'part';
+}
+
+// ---------- лента дат: затухание у краёв, выбранный день по центру ----------
+function fadeEdges() {
+  daysEl.classList.toggle('at-start', daysEl.scrollLeft <= 2);
+  daysEl.classList.toggle('at-end', daysEl.scrollLeft + daysEl.clientWidth >= daysEl.scrollWidth - 2);
+}
+function centerDay(smooth = true) {
+  const el = daysEl.querySelector('[aria-pressed="true"]');
+  if (!el) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  daysEl.scrollTo({ left: el.offsetLeft - (daysEl.clientWidth - el.offsetWidth) / 2, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
+
+/** Сколько пикселей карты закрывает шторка, раскрытая наполовину (на компьютере шторки нет). */
+const coveredBySheet = () => (sheet.isPhone ? Math.max(0, sheet.heightOf('half') - sheet.heightOf('peek')) : 0);
+
 // ---------- отрисовка ----------
 function update() {
-  daysEl.innerHTML = store.dates.map((iso, d) => `<button class="chip" data-day="${d}" aria-pressed="${d === S.day}">${dayShort(iso, d)}</button>`).join('');
-  hourEl.value = S.hour == null ? '' : String(S.hour);
-  $('timeWrap').classList.toggle('on', S.hour != null);
-  $('lfree').hidden = S.hour == null;
+  const left = daysEl.scrollLeft;
+  daysEl.innerHTML = store.dates.map((iso, d) => {
+    const { wd, d: num } = dayParts(iso);
+    return `<button class="date" data-day="${d}" aria-pressed="${d === S.day}" aria-label="${dayLong(iso, d)}"><span>${wd}</span><b>${num}</b></button>`;
+  }).join('');
+  daysEl.scrollLeft = left;
+  fadeEdges();
+
+  const timed = S.hour != null;
+  $('timeBtn').setAttribute('aria-pressed', String(timed));
+  $('timeLong').textContent = timed ? `Свободно в ${hh(S.hour)}` : 'Свободно в…';
+  $('timeShort').textContent = timed ? hh(S.hour) : 'Время';
+  $('stage').classList.toggle('timed', timed);
 
   map.paint({
     visible,
     selected: S.sel,
-    freeAt: S.hour != null ? (c) => store.status(c.id, S.day, S.hour) === 'free' : null,
+    stateOf: courtState,
+    labelOf: (c, st) => `${store.name(c)}, ${store.meta(c)[0]}, ${STATE_TEXT[st].toLowerCase()}`,
   });
 
   const vis = store.courts.filter(visible);
@@ -50,10 +86,11 @@ function update() {
 
   renderZones();
   renderSide();
+  if (listMode) clist.innerHTML = renderList(S, store, { visible, stateOf: courtState });
 }
 
 function renderSide() {
-  panel.innerHTML = renderPanel(S, store, { visible, config });
+  panelIn.innerHTML = renderPanel(S, store, { visible, config, stateOf: courtState });
 }
 
 function renderZones() {
@@ -65,6 +102,39 @@ function renderZones() {
     }
     return `<button class="chip" data-zone="${z}" aria-pressed="${map.zone === z}">${v.name}${n}</button>`;
   }).join('');
+  // На телефоне те же зоны — выпадающим списком.
+  zoneSel.innerHTML = Object.entries(ZONE_FRAMES).map(([z, v]) => `<option value="${z}">${v.name}</option>`).join('');
+  zoneSel.value = map.zone;
+}
+
+// ---------- выбор времени «Свободно в…» ----------
+function openTime() {
+  $('timeDlgNote').textContent = `Покажем корты, свободные в это время, ${dayLong(store.dates[S.day], S.day)}.`;
+  const from = S.day === 0 ? store.nowHour + 1 : store.hours[0];
+  $('timeHours').innerHTML = `<button class="btn wide any" type="button" data-hour="" aria-pressed="${S.hour == null}">Любое время</button>`
+    + store.hours.map((h) => `<button class="slot" type="button" data-hour="${h}" aria-pressed="${S.hour === h}" ${h < from ? 'disabled' : ''}>${hh(h)}</button>`).join('');
+  timeDlg.showModal();
+}
+function setHour(h) {
+  S.hour = h;
+  if (S.sel && S.step === 'pick' && S.hour != null && store.status(S.sel, S.day, S.hour) === 'free') S.slot = S.hour;
+  update();
+}
+
+// ---------- запасной вид «Списком» ----------
+function setListMode(on) {
+  listMode = on;
+  $('stage').hidden = on;
+  clist.hidden = !on;
+  const b = $('listBtn');
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Показать корты на карте' : 'Показать корты списком');
+  b.title = on ? 'На карте' : 'Списком';
+  if (on) { clist.innerHTML = renderList(S, store, { visible, stateOf: courtState }); clist.scrollTop = 0; }
+  else {
+    clist.innerHTML = '';
+    if (S.sel) requestAnimationFrame(() => map.focusCourt(S.sel, sheet.snap === 'peek' ? 0 : coveredBySheet()));
+  }
 }
 
 function tipHtml(c) {
@@ -96,11 +166,11 @@ function select(id, day, hour) {
   const want = hour != null ? hour : S.hour;
   S.slot = want != null && store.status(c.id, S.day, want) === 'free' ? want : null;
   map.hideTip();
-  panel.classList.remove('collapsed');
-  map.focusCourt(id);
+  sheet.set('half');
+  map.focusCourt(id, coveredBySheet());
   goal('court_open', { court: id });
   update();
-  panel.scrollTop = 0;
+  panelIn.scrollTop = 0;
 }
 
 function closeSel() {
@@ -112,6 +182,7 @@ function setDay(d) {
   S.day = d;
   if (S.slot != null && S.sel && store.status(S.sel, d, S.slot) !== 'free') S.slot = null;
   update();
+  centerDay();
 }
 
 function startHoldTimer() {
@@ -194,7 +265,7 @@ async function resumeFromPayment(id) {
     try { b = await api.booking(id); } catch (e) { S.error = e.message; break; }
     const day = store.dates.indexOf(b.date);
     S.sel = b.court_id; S.day = day >= 0 ? day : 0; S.slot = b.hour; S.booking = b;
-    panel.classList.remove('collapsed');
+    sheet.set('full');
     if (b.status === 'paid') { S.step = 'done'; goal('booking_paid', { amount: b.amount }); await refresh(); break; }
     if (b.status !== 'pending') { S.step = 'pick'; S.slot = null; S.error = 'Оплата не прошла, слот освобождён. Попробуйте ещё раз.'; await refresh(); break; }
     update();
@@ -207,10 +278,21 @@ async function resumeFromPayment(id) {
 // ---------- события ----------
 function bindEvents() {
   daysEl.addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) setDay(+b.dataset.day); });
-  hourEl.addEventListener('change', () => {
-    S.hour = hourEl.value === '' ? null : +hourEl.value;
-    if (S.sel && S.step === 'pick' && S.hour != null && store.status(S.sel, S.day, S.hour) === 'free') S.slot = S.hour;
-    update();
+  daysEl.addEventListener('scroll', fadeEdges, { passive: true });
+  new ResizeObserver(fadeEdges).observe(daysEl);
+  $('timeBtn').addEventListener('click', openTime);
+  timeDlg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hour]');
+    if (b) { setHour(b.dataset.hour === '' ? null : +b.dataset.hour); timeDlg.close(); return; }
+    // Нажатие на крестик или на затемнение вокруг окна закрывает его.
+    if (e.target.closest('[data-close]') || e.target === timeDlg) timeDlg.close();
+  });
+  $('listBtn').addEventListener('click', () => setListMode(!listMode));
+  clist.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'pick') select(b.dataset.id, +b.dataset.day, +b.dataset.hour);
+    else select(b.dataset.id);
   });
   $('seg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-type]');
@@ -221,6 +303,7 @@ function bindEvents() {
     update();
   });
   zonesEl.addEventListener('click', (e) => { const b = e.target.closest('[data-zone]'); if (b) map.fitZone(b.dataset.zone); });
+  zoneSel.addEventListener('change', () => { if (listMode) setListMode(false); map.fitZone(zoneSel.value); });
   $('zin').onclick = () => map.zoomBy(1.4);
   $('zout').onclick = () => map.zoomBy(1 / 1.4);
   $('t3d').onclick = (e) => {
@@ -237,20 +320,23 @@ function bindEvents() {
   });
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
-    if (!b) return;
+    if (!b) {
+      // Нажатие на свёрнутую шторку (не на кнопку в ней) раскрывает её.
+      if (sheet.snap === 'peek' && !e.target.closest('button, a, input, label')) sheet.set('half');
+      return;
+    }
     const a = b.dataset.act;
-    if (a === 'sheet') { panel.classList.toggle('collapsed'); return; }
     if (a === 'close') {
       if (S.step === 'pay') { cancelBooking().then(closeSel); return; }
       closeSel();
-      if (innerWidth <= 820) panel.classList.add('collapsed');
+      sheet.set('peek');
       return;
     }
     if (a === 'pick') { select(b.dataset.id, +b.dataset.day, +b.dataset.hour); return; }
     if (a === 'day') { setDay(+b.dataset.day); return; }
     if (a === 'near') { S.day = +b.dataset.day; S.slot = +b.dataset.hour; update(); return; }
     if (a === 'slot') { const h = +b.dataset.hour; S.slot = S.slot === h ? null : h; if (S.slot != null) goal('slot_pick'); renderSide(); return; }
-    if (a === 'to-form') { S.step = 'form'; S.error = ''; renderSide(); panel.scrollTop = 0; return; }
+    if (a === 'to-form') { S.step = 'form'; S.error = ''; renderSide(); sheet.set('full'); panelIn.scrollTop = 0; return; }
     if (a === 'back-pick') { S.step = 'pick'; S.error = ''; renderSide(); return; }
     if (a === 'mock-pay') { mockPay(); return; }
     if (a === 'yookassa') { goal('payment_start', { mode: 'yookassa' }); location.href = S.booking.confirmation_url; return; }
@@ -268,7 +354,7 @@ async function main() {
     await refresh();
   } catch (e) {
     $('mapStatus').textContent = 'Сервер не отвечает. Запустите python run.py и обновите страницу.';
-    panel.innerHTML = '<p class="error">Не удалось загрузить данные клуба.</p>';
+    panelIn.innerHTML = '<p class="error" role="alert">Не удалось загрузить данные клуба.</p>';
     return;
   }
   $('mapStatus').hidden = true;
@@ -276,11 +362,12 @@ async function main() {
   goal('map_open');
 
   const badge = $('modeBadge');
-  badge.textContent = config.payment_mode === 'yookassa' ? 'Тестовый магазин ЮKassa' : 'Демо: оплата тестовая';
+  // На узком телефоне подпись короче, чтобы шапка не становилась шире экрана.
+  badge.innerHTML = `<span class="tb-long">${config.payment_mode === 'yookassa' ? 'Тестовый магазин ЮKassa' : 'Демо: оплата тестовая'}</span><span class="tb-short">Демо</span>`;
   badge.hidden = false;
 
-  hourEl.innerHTML = '<option value="">любое время</option>' + store.hours.map((h) => `<option value="${h}">${hh(h)}</option>`).join('');
-
+  // Свёрнутая шторка всегда показывает свой заголовок, даже если до этого её листали.
+  sheet = createSheet(panel, $('sheetHandle'), { onChange: (snap) => { if (snap === 'peek') panelIn.scrollTop = 0; } });
   map = createMap({
     svg: $('map'), stage: $('stage'), plane: $('plane'), tip: $('tip'),
     courts: store.courts,
@@ -289,15 +376,20 @@ async function main() {
     label: (c) => `${store.name(c)}, ${store.meta(c)[0]}`,
     onZone: () => renderZones(),
   });
+  // На телефоне кнопки масштаба стоят справа поверх карты: корпус вписывается левее них.
+  map.setInsets({ right: map.compact ? 64 : 0 });
+  $('t3d').textContent = map.tilt ? '2D' : '3D';
+  $('t3d').setAttribute('aria-label', map.tilt ? 'Показать план сверху' : 'Показать в перспективе');
   bindEvents();
   S.loading = false;
   update();
+  // Ссылка вида /#out открывает нужную зону клуба.
   function showLinkedZone() {
     const zone = location.hash.slice(1);
     map.fitZone(Object.hasOwn(ZONE_FRAMES, zone) ? zone : 'k1', false);
   }
   window.addEventListener('hashchange', showLinkedZone);
-  requestAnimationFrame(showLinkedZone);
+  requestAnimationFrame(() => { showLinkedZone(); centerDay(false); });
 
   const resumeId = new URLSearchParams(location.search).get('booking');
   if (resumeId) resumeFromPayment(resumeId);

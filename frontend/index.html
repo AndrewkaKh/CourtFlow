@@ -26,37 +26,51 @@
 </header>
 <div class="app">
   <div class="filters">
-    <div class="seg" id="seg" role="group" aria-label="Вид спорта">
-      <button class="chip" data-type="all" aria-pressed="true">Все</button>
-      <button class="chip" data-type="padel" aria-pressed="false">Падел</button>
-      <button class="chip" data-type="tennis" aria-pressed="false">Теннис</button>
+    <div class="dates" id="days" role="group" aria-label="День"></div>
+    <div class="filters-row">
+      <div class="seg" id="seg" role="group" aria-label="Вид спорта">
+        <button data-type="all" aria-pressed="true">Все</button>
+        <button data-type="padel" aria-pressed="false">Падел</button>
+        <button data-type="tennis" aria-pressed="false">Теннис</button>
+      </div>
+      <button class="chip timebtn" id="timeBtn" type="button" aria-haspopup="dialog" aria-pressed="false">
+        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span class="tb-long" id="timeLong">Свободно в…</span><span class="tb-short" id="timeShort" aria-hidden="true">Время</span>
+      </button>
     </div>
-    <div class="dayrow" id="days" role="group" aria-label="День"></div>
-    <label class="time" id="timeWrap"><span>Свободно в</span>
-      <select id="hour" aria-label="Время начала"></select>
-    </label>
     <p class="count" id="count" aria-live="polite"></p>
   </div>
 
   <div class="main">
-    <section class="stage" id="stage" aria-label="Карта кортов клуба">
-      <div class="plane" id="plane"><svg id="map" class="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
-      <p class="status" id="mapStatus">Загружаем карту клуба</p>
-      <div class="zones" id="zones" role="group" aria-label="Зона клуба"></div>
-      <div class="tools">
-        <button class="iconbtn" id="zin" aria-label="Приблизить">+</button>
-        <button class="iconbtn" id="zout" aria-label="Отдалить">−</button>
-        <button id="t3d" class="iconbtn t3d" aria-label="Показать в перспективе">3D</button>
+    <div class="mapcol">
+      <div class="maphead">
+        <label class="zonesel"><span class="sr">Зона клуба</span><select id="zoneSel"></select></label>
+        <div class="zones" id="zones" role="group" aria-label="Зона клуба"></div>
+        <button class="iconbtn" id="listBtn" type="button" aria-pressed="false" aria-label="Показать корты списком" title="Списком">
+          <svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+        </button>
       </div>
-      <div class="legend">
-        <span><i style="background:var(--padel)"></i>Падел</span>
-        <span><i style="background:var(--hard)"></i>Хард</span>
-        <span><i style="background:var(--clay)"></i>Грунт</span>
-        <span class="lfree" id="lfree" hidden><i></i>Свободен в выбранное время</span>
-      </div>
-      <div class="tip" id="tip" hidden></div>
-    </section>
-    <aside class="panel collapsed" id="panel" aria-label="Бронирование" aria-live="polite"></aside>
+      <section class="stage" id="stage" aria-label="Карта кортов клуба">
+        <div class="plane" id="plane"><svg id="map" class="map" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+        <p class="status" id="mapStatus">Загружаем карту клуба</p>
+        <div class="tools" role="group" aria-label="Масштаб карты">
+          <button class="iconbtn" id="zin" type="button" aria-label="Приблизить">+</button>
+          <button class="iconbtn" id="zout" type="button" aria-label="Отдалить">−</button>
+          <button id="t3d" class="iconbtn t3d" type="button" aria-label="Показать план сверху">2D</button>
+        </div>
+        <div class="legend" id="legend">
+          <span><i class="lg-i st-free"></i>Свободен</span>
+          <span class="lg-part"><i class="lg-i st-part"></i>Частично</span>
+          <span><i class="lg-i st-busy"></i>Занят</span>
+        </div>
+        <div class="tip" id="tip" hidden></div>
+      </section>
+      <section class="clist" id="clist" aria-label="Корты списком" hidden></section>
+    </div>
+    <aside class="panel" id="panel" aria-label="Бронирование" data-snap="peek">
+      <button class="handle" id="sheetHandle" type="button" aria-label="Развернуть панель" aria-expanded="false"></button>
+      <div class="panel-in" id="panelIn" aria-live="polite"></div>
+    </aside>
   </div>
   <footer class="foot">
     <span>Tennis.ru · Москва</span>
@@ -65,9 +79,16 @@
     </nav>
   </footer>
 </div>
-<nav class="tabbar" aria-label="Разделы">
-    <a href="/" aria-current="page"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 12h18"/></svg><span>Корты</span></a>
-</nav>
+<dialog class="dlg" id="timeDlg" aria-labelledby="timeDlgTitle">
+  <div class="dlg-in">
+    <div class="dlg-head">
+      <h2 id="timeDlgTitle">Свободно в…</h2>
+      <button class="iconbtn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted" id="timeDlgNote"></p>
+    <div class="hours" id="timeHours"></div>
+  </div>
+</dialog>
 <script type="module" src="/js/app.js"></script>
 </body>
 </html>

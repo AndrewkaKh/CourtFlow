@@ -33,3 +33,15 @@ export function dayLong(iso, index) {
   const prefix = index === 0 ? 'сегодня, ' : index === 1 ? 'завтра, ' : WDL[t.getDay()] + ', ';
   return `${prefix}${t.getDate()} ${MON[t.getMonth()]}`;
 }
+
+/** Для ленты дат: «сб» и «19». */
+export function dayParts(iso) {
+  const t = parseIso(iso);
+  return { wd: WD[t.getDay()], d: t.getDate() };
+}
+
+/** 1 корт, 2 корта, 5 кортов. */
+export function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}

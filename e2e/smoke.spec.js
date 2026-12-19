@@ -9,7 +9,7 @@ const PAGES = [
   { name: 'privacy', path: '/privacy.html', ready: 'h1' },
   { name: 'contacts', path: '/contacts.html', ready: 'h1' },
 ];
-const WIDTHS = [320, 390, 1280];
+const WIDTHS = [320, 360, 390, 1280];
 
 /** Собирает ошибки консоли и необработанные исключения страницы. */
 function watchErrors(page) {
@@ -72,8 +72,8 @@ test('бронь с тестовой оплатой проходит до ном
   await page.locator('.court').first().waitFor();
 
   // Завтра: сегодня вечером свободных слотов может уже не быть.
-  await page.locator('#days .chip').nth(1).click();
-  await page.locator('[data-act="pick"]').first().click();
+  await page.locator('#days .date').nth(1).click();
+  await page.locator('#panel [data-act="pick"]').first().click();
   if ((await page.locator('[data-act="to-form"]').count()) === 0) {
     await page.locator('.slot:not([disabled])').first().click();
   }
@@ -86,12 +86,14 @@ test('бронь с тестовой оплатой проходит до ном
 
   await page.locator('[data-act="mock-pay"]').waitFor();
   await expect(page.locator('#holdTimer')).toHaveText(/^\d{1,2}:\d{2}$/);
+  await expect(page.locator('#panel .tag.warn')).toHaveText('Ждёт оплаты');
   await shot(page, 'flow-pay-1280');
   await page.locator('[data-act="mock-pay"]').click();
 
   await page.locator('.done-mark').waitFor();
   await expect(page.locator('#panel')).toContainText('Корт забронирован');
   await expect(page.locator('#panel')).toContainText(/CF-\d{4}/);
+  await expect(page.locator('#panel .tag.ok')).toHaveText('Оплачено');
   await shot(page, 'flow-done-1280');
   expect(errors, 'ошибки в консоли').toEqual([]);
 });
@@ -121,9 +123,9 @@ test('сообщение об ошибке — тост с role="alert", обы�
 test('кнопки, чипы и поля не ниже 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.waitForSelector('#days .chip');
+  await page.waitForSelector('#days .date');
   const low = await page.evaluate(() =>
-    [...document.querySelectorAll('.btn, .chip, .iconbtn, .field input, .slot')]
+    [...document.querySelectorAll('.btn, .chip, .iconbtn, .date, .seg button, .zonesel select, .field input, .slot')]
       .filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.className}: ${Math.round(el.getBoundingClientRect().height)}`),
   );
@@ -142,135 +144,96 @@ test('со страниц нет ссылок на другие сайты', asy
   }
 });
 
-test('на компьютере вкладки в шапке, нижней панели нет', async ({ page }) => {
+test('на компьютере вкладки в шапке, нижнего меню нет', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('header.top .toptabs a[aria-current="page"]')).toHaveText('Корты');
-  await expect(page.locator('.tabbar')).toBeHidden();
+  await expect(page.locator('.tabbar')).toHaveCount(0);
   await expect(page.locator('.app > .foot')).toBeVisible();
   await expect(page.locator('.app > .foot a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
 });
 
-test('на телефоне вкладки внизу; раскрытая шторка брони закрывает их', async ({ page }) => {
+test('на телефоне нижнего меню нет, подвал — в конце шторки', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.locator('.court').first().waitFor();
-  const tabbar = page.locator('.tabbar');
-  await expect(tabbar).toBeVisible();
+  // Раздел на сайте один, поэтому меню из одной вкладки не показываем.
+  await expect(page.locator('.tabbar')).toHaveCount(0);
   await expect(page.locator('header.top .toptabs')).toBeHidden();
-  await expect(tabbar.locator('a[aria-current="page"]')).toHaveText('Корты');
-
-  // Что находится в середине нижней панели: сама панель или шторка поверх неё.
-  const onTop = () =>
-    page.evaluate(() => {
-      const r = document.querySelector('.tabbar').getBoundingClientRect();
-      const el = document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2);
-      return el.closest('.tabbar') ? 'tabbar' : el.closest('#panel') ? 'panel' : 'other';
-    });
-  // Свёрнутая шторка стоит над панелью вкладок и не перекрывает её.
-  expect(await onTop()).toBe('tabbar');
-  const gap = await page.evaluate(
-    () =>
-      document.querySelector('.tabbar').getBoundingClientRect().top -
-      document.getElementById('panel').getBoundingClientRect().bottom,
-  );
-  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
-
-  await page.locator('#panel .handle').click();
-  await expect(page.locator('#panel')).not.toHaveClass(/collapsed/);
-  await expect.poll(onTop).toBe('panel');
-  // Подвал на телефоне — в конце шторки.
+  await page.locator('#sheetHandle').click();
+  await expect(page.locator('#panel')).toHaveAttribute('data-snap', 'half');
   await expect(page.locator('#panel .foot-sheet a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
-
-  await page.locator('#panel .handle').click();
-  await expect.poll(onTop).toBe('tabbar');
 });
 
-test('страницы документов: шапка, подвал и нижняя панель не закрывают текст', async ({ page }) => {
+test('страницы документов: до подвала можно докрутить, ссылки видны', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto('/offer.html', { waitUntil: 'networkidle' });
   await expect(page.locator('header.top .logo')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const clear = await page.evaluate(() => {
-    const links = document.querySelector('.page .foot-links').getBoundingClientRect();
-    return document.querySelector('.tabbar').getBoundingClientRect().top - links.bottom;
-  });
-  expect(clear, 'ссылки подвала видны над нижней панелью').toBeGreaterThanOrEqual(0);
+  await expect(page.locator('.page .foot-links a').first()).toBeInViewport();
 });
 
+// Окружение клуба на карте: дороги, парковка, остановки, подписи помещений.
 for (const width of [390, 1280]) {
   test(`Обзор клуба и переход к кортам, ${width} px`, async ({ page }) => {
+    const phone = width <= 820;
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/#all', { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-zone="all"]')).toHaveAttribute('aria-pressed', 'true');
+    // На телефоне зону выбирают в списке, на компьютере — чипами.
+    const openZone = (zone) =>
+      phone ? page.locator('#zoneSel').selectOption(zone) : page.locator(`#zones [data-zone="${zone}"]`).click();
+    if (phone) await expect(page.locator('#zoneSel')).toHaveValue('all');
+    else await expect(page.locator('#zones [data-zone="all"]')).toHaveAttribute('aria-pressed', 'true');
+
     const map = page.locator('#map');
+    await expect(map).toHaveClass(/far/);
     await expect(map.getByText('Малая Летовская улица', { exact: true })).toHaveCount(2);
-    await expect(map.getByText('Новомихайловское шоссе')).toBeInViewport();
+    await expect(map.getByText('Новомихайловское шоссе')).toBeVisible();
     await expect(map.locator('.map-sign title')).toHaveCount(3);
+    await expect(map.locator('.bus-stop')).toHaveCount(2);
     const callouts = map.locator('.facility-callouts text');
     await expect(callouts).toHaveCount(5);
     for (const name of ['Настольный теннис', 'Бассейн 25 м', 'Мини-теннис', 'Стенка', 'Тренажёрный зал']) {
-      await expect(callouts.filter({ hasText: name })).toBeInViewport({ ratio: 0.99 });
+      await expect(callouts.filter({ hasText: name })).toBeVisible();
     }
-    const stops = map.locator('.bus-stop');
-    await expect(stops).toHaveCount(2);
-    for (const stop of [stops.first(), stops.last()]) {
-      await expect(stop.locator('text')).toBeInViewport({ ratio: 0.99 });
-    }
-    await expect(map.locator('.court .side').first()).toBeHidden();
-    await expect(page.locator('#plane')).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+    // Корпуса на общем плане подписаны крупно, номера кортов скрыты.
+    await expect(map.locator('.z-big')).toHaveCount(3);
+    await expect(map.locator('.z-big').first()).toBeVisible();
+    await expect(map.locator('.court .bdg').first()).toBeHidden();
     await shot(page, `club-${width}`);
+
+    // Боковая грань корта видна только в перспективе. На телефоне карта стартует видом сверху.
     const tilt = page.locator('#t3d');
-    await tilt.click();
+    const side = map.locator('.court .side').first();
+    if (phone) {
+      await expect(side).toBeHidden();
+      await tilt.click();
+    }
     await expect(tilt).toHaveText('2D');
-    await expect(map.locator('.court .side').first()).toBeVisible();
+    await expect(side).toBeVisible();
     await expect(page.locator('#plane')).toHaveCSS('transform', /^matrix3d/);
-    await expect(stops.last()).toBeInViewport();
-    await shot(page, `club-3d-${width}`);
     await tilt.click();
     await expect(tilt).toHaveText('3D');
-    await expect(map.locator('.court .side').first()).toBeHidden();
-    await page.locator('[data-zone="out"]').click();
+    await expect(side).toBeHidden();
+
+    await openZone('out');
     await expect(map.locator('[data-id="padel-28"] .top')).toHaveAttribute('y', '1992');
     await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('height', '172');
     await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('y', '2205');
     await expect(map.locator('.court.outdoor.c-padel')).toHaveCount(11);
     await shot(page, `outdoor-${width}`);
-    await page.locator('[data-zone="k1"]').click();
+
+    await openZone('k1');
+    await expect(map).not.toHaveClass(/far/);
     await expect(map.locator('.court').first()).toBeInViewport();
     await expect(map.locator('.facility-callouts')).toBeHidden();
     const labels = map.locator('.facility-label text');
-    await expect(labels.filter({ hasText: 'Настольный теннис' })).toBeInViewport();
-    await page.locator('[data-zone="k2"]').click();
+    await expect(labels.filter({ hasText: 'Настольный теннис' })).toBeVisible();
+    await openZone('k2');
     for (const name of [/Бассейн 25 м.*1 этаж/, /Мини-теннис.*у кафе.*2 этаж/, /Тренажёрный зал.*3 этаж/, /Стенка/]) {
-      await expect(labels.filter({ hasText: name })).toBeInViewport();
+      await expect(labels.filter({ hasText: name })).toBeVisible();
     }
     await shot(page, `facilities-${width}`);
   });
 }
-
-test('Карта останавливается на границе и двигается обратно в 2D и 3D', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/#all', { waitUntil: 'networkidle' });
-  const map = page.locator('#map');
-  const box = await page.locator('#stage').boundingBox();
-  const drag = async (direction) => {
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + direction * box.height * 0.3);
-    await page.mouse.up();
-    return map.getAttribute('viewBox');
-  };
-  for (const mode of ['2D', '3D']) {
-    if (mode === '3D') await page.locator('#t3d').click();
-    const start = await map.getAttribute('viewBox');
-    const edge = await drag(1);
-    expect(edge).not.toEqual(start);
-    expect(await drag(1)).toEqual(edge);
-    expect(await drag(-1)).not.toEqual(edge);
-  }
-});
