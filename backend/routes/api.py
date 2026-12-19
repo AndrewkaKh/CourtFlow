@@ -88,13 +88,12 @@ def mark_paid(conn: Conn, booking_id: str) -> bool:
         assert row is not None  # строку только что обновили
         # Здесь в итерации 2 — уведомление администратору (Telegram / почта).
         log.info(
-            "Оплачена бронь %s: %s %s %02d:00, %s ₽, %s",
+            "Оплачена бронь %s: %s %s %02d:00, %s ₽",
             row["code"],
             row["court_id"],
             row["date"],
             row["hour"],
             row["amount"],
-            row["phone"],
         )
         return True
     return False
