@@ -72,11 +72,11 @@ header.top :focus-visible{outline-color:var(--on-brand)}
 .date[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .date[aria-pressed="true"] span{color:inherit;opacity:.82}
 .date:focus-visible{outline-offset:-3px}
-/* Вид спорта — сегментированный переключатель: один из трёх. */
-.seg{display:flex;flex:none;min-width:0;border-radius:var(--r-btn);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2)}
-.seg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 14px;border:0;border-radius:var(--r-btn);background:none;color:var(--ink);
+/* Вид спорта — сегментированный переключатель: один из трёх. Сегменты равной ширины — по самому длинному слову. */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);flex:none;min-width:0;border-radius:var(--r-btn);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2)}
+.seg button{min-width:0;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-btn);background:none;color:var(--ink);
   font:500 var(--fs-m)/1.2 var(--f-ui);white-space:nowrap;transition:background-color .15s,color .15s,transform .15s var(--ease)}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .timebtn{font-variant-numeric:tabular-nums}
 .tb-short{display:none}
 .count{margin:0;color:var(--ink-2);font-size:var(--fs-m);font-variant-numeric:tabular-nums}

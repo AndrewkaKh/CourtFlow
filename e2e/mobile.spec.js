@@ -131,6 +131,15 @@ for (const { w, h } of SCREENS) {
       await expect(page.locator('#panel')).toHaveAttribute('data-snap', 'peek');
     }
 
+    // ---- переключатель вида спорта: сегменты равной ширины, какой бы ни был выбран ----
+    for (const type of ['padel', 'tennis', 'all']) {
+      await page.locator(`#seg [data-type="${type}"]`).tap();
+      const widths = await page.evaluate(() =>
+        [...document.querySelectorAll('#seg button')].map((b) => b.getBoundingClientRect().width),
+      );
+      expect(Math.max(...widths) - Math.min(...widths), `сегменты равны, выбран ${type}`).toBeLessThanOrEqual(0.5);
+    }
+
     // ---- выбранная дата видна целиком ----
     await page.locator('#days .date').nth(1).tap();
     await expect(page.locator('#days .date').nth(1)).toHaveAttribute('aria-pressed', 'true');
