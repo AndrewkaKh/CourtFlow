@@ -197,3 +197,80 @@ test('страницы документов: шапка, подвал и ниж�
   });
   expect(clear, 'ссылки подвала видны над нижней панелью').toBeGreaterThanOrEqual(0);
 });
+
+for (const width of [390, 1280]) {
+  test(`Обзор клуба и переход к кортам, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#all', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-zone="all"]')).toHaveAttribute('aria-pressed', 'true');
+    const map = page.locator('#map');
+    await expect(map.getByText('Малая Летовская улица', { exact: true })).toHaveCount(2);
+    await expect(map.getByText('Новомихайловское шоссе')).toBeInViewport();
+    await expect(map.locator('.map-sign title')).toHaveCount(3);
+    const callouts = map.locator('.facility-callouts text');
+    await expect(callouts).toHaveCount(5);
+    for (const name of ['Настольный теннис', 'Бассейн 25 м', 'Мини-теннис', 'Стенка', 'Тренажёрный зал']) {
+      await expect(callouts.filter({ hasText: name })).toBeInViewport({ ratio: 0.99 });
+    }
+    const stops = map.locator('.bus-stop');
+    await expect(stops).toHaveCount(2);
+    for (const stop of [stops.first(), stops.last()]) {
+      await expect(stop.locator('text')).toBeInViewport({ ratio: 0.99 });
+    }
+    await expect(map.locator('.court .side').first()).toBeHidden();
+    await expect(page.locator('#plane')).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+    await shot(page, `club-${width}`);
+    const tilt = page.locator('#t3d');
+    await tilt.click();
+    await expect(tilt).toHaveText('2D');
+    await expect(map.locator('.court .side').first()).toBeVisible();
+    await expect(page.locator('#plane')).toHaveCSS('transform', /^matrix3d/);
+    await expect(stops.last()).toBeInViewport();
+    await shot(page, `club-3d-${width}`);
+    await tilt.click();
+    await expect(tilt).toHaveText('3D');
+    await expect(map.locator('.court .side').first()).toBeHidden();
+    await page.locator('[data-zone="out"]').click();
+    await expect(map.locator('[data-id="padel-28"] .top')).toHaveAttribute('y', '1992');
+    await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('height', '172');
+    await expect(map.locator('[data-id="padel-27"] .top')).toHaveAttribute('y', '2205');
+    await expect(map.locator('.court.outdoor.c-padel')).toHaveCount(11);
+    await shot(page, `outdoor-${width}`);
+    await page.locator('[data-zone="k1"]').click();
+    await expect(map.locator('.court').first()).toBeInViewport();
+    await expect(map.locator('.facility-callouts')).toBeHidden();
+    const labels = map.locator('.facility-label text');
+    await expect(labels.filter({ hasText: 'Настольный теннис' })).toBeInViewport();
+    await page.locator('[data-zone="k2"]').click();
+    for (const name of [/Бассейн 25 м.*1 этаж/, /Мини-теннис.*у кафе.*2 этаж/, /Тренажёрный зал.*3 этаж/, /Стенка/]) {
+      await expect(labels.filter({ hasText: name })).toBeInViewport();
+    }
+    await shot(page, `facilities-${width}`);
+  });
+}
+
+test('Карта останавливается на границе и двигается обратно в 2D и 3D', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#all', { waitUntil: 'networkidle' });
+  const map = page.locator('#map');
+  const box = await page.locator('#stage').boundingBox();
+  const drag = async (direction) => {
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + direction * box.height * 0.3);
+    await page.mouse.up();
+    return map.getAttribute('viewBox');
+  };
+  for (const mode of ['2D', '3D']) {
+    if (mode === '3D') await page.locator('#t3d').click();
+    const start = await map.getAttribute('viewBox');
+    const edge = await drag(1);
+    expect(edge).not.toEqual(start);
+    expect(await drag(1)).toEqual(edge);
+    expect(await drag(-1)).not.toEqual(edge);
+  }
+});

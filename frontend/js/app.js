@@ -292,7 +292,12 @@ async function main() {
   bindEvents();
   S.loading = false;
   update();
-  requestAnimationFrame(() => map.fitZone('k1', false));
+  function showLinkedZone() {
+    const zone = location.hash.slice(1);
+    map.fitZone(Object.hasOwn(ZONE_FRAMES, zone) ? zone : 'k1', false);
+  }
+  window.addEventListener('hashchange', showLinkedZone);
+  requestAnimationFrame(showLinkedZone);
 
   const resumeId = new URLSearchParams(location.search).get('booking');
   if (resumeId) resumeFromPayment(resumeId);

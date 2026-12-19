@@ -1,11 +1,14 @@
 // Карта клуба: подложка по схеме кортов, корты поверх, перемещение, зум и наклон 2.5D.
 
-const TILT = 36;
+import { signs, surroundings } from './surroundings.js';
+
+const TILT = 25;
+const PERSPECTIVE = 1800;
 export const ZONE_FRAMES = {
-  all: { name: 'Весь клуб', x: 40, y: 110, w: 1020, h: 2450 },
+  all: { name: 'Весь клуб', x: -610, y: 8, w: 3150, h: 3620 },
   k1: { name: 'Корпус 1', x: 70, y: 120, w: 970, h: 980 },
   k2: { name: 'Корпус 2', x: 60, y: 1310, w: 960, h: 600 },
-  out: { name: 'Улица', x: 70, y: 2010, w: 960, h: 540 },
+  out: { name: 'Улица', x: 0, y: 1930, w: 1020, h: 600 },
 };
 
 export const courtKind = (c) => (c.type === 'padel' ? 'padel' : c.surface);
@@ -34,7 +37,7 @@ function courtLines(c) {
 function courtSvg(c, label) {
   const { x, y, w, h } = c.shape;
   const r = Math.min(17, Math.min(w, h) * 0.27), bx = x + w / 2, by = y + h / 2;
-  return `<g class="court c-${courtKind(c)}" data-id="${c.id}" tabindex="0" role="button" aria-label="${label}">
+  return `<g class="court c-${courtKind(c)} ${c.indoor ? 'indoor' : 'outdoor'}" data-id="${c.id}" tabindex="0" role="button" aria-label="${label}">
     <rect class="side" x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="2"/>
     <g class="lift">
       <rect class="halo" x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="6"/>
@@ -46,16 +49,38 @@ function courtSvg(c, label) {
     </g></g>`;
 }
 
-const parking = (x, y) => `<g class="park" transform="translate(${x} ${y})"><rect x="-30" y="-30" width="60" height="60" rx="10"/><text x="0" y="13">P</text></g><text class="m-label" x="${x}" y="${y + 56}">Парковка</text>`;
+// Край асфальта на аэрофото — y=2194. Переносим площадку и павильон
+// вместе с кликабельными кортами. №28 отдельно, у парковки.
+const outdoorShift = { x: -24, y: -57 };
+function onPlan(court) {
+  if (court.zone !== 'out') return court;
+  if (court.id === 'padel-28') return { ...court, shape: { x: 42, y: 1992, w: 82, h: 164 } };
+  const { x, y } = court.shape;
+  return { ...court, shape: { ...court.shape, x: x + outdoorShift.x, y: y + outdoorShift.y } };
+}
 
-// Подложка — здания и зоны, нарисованные по схеме кортов клуба.
-const BACKGROUND = `
-<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path class="grid-line" d="M40 0H0V40"/></pattern></defs>
-<rect class="g-ground" x="-600" y="-500" width="2300" height="3700"/>
-<rect x="-600" y="-500" width="2300" height="3700" fill="url(#grid)"/>
-<path class="walk" d="M235 1072V1365M270 1072V1365M868 1072V1365"/>
+// На общем плане текст не поместится внутри небольших помещений.
+// Точки остаются в пределах соответствующих площадок.
+const facilityCallouts = `
+<g class="facility-callouts">
+  <path d="M706 1003L758 1041H1150L1225 1116H1520
+    M171 1665H-110 M315 1834H40L-30 1904H-110
+    M947 1773H1130L1240 1663H1520 M605 1830H1420"/>
+  <circle cx="706" cy="1003" r="15"/>
+  <circle cx="171" cy="1665" r="15"/>
+  <circle cx="315" cy="1834" r="15"/>
+  <circle cx="947" cy="1773" r="15"/>
+  <circle cx="605" cy="1830" r="15"/>
+  <text x="1550" y="1140">Настольный теннис</text>
+  <text x="-136" y="1689" text-anchor="end">Бассейн 25 м</text>
+  <text x="-136" y="1890" text-anchor="end">Мини-теннис<tspan x="-136" dy="76">у кафе</tspan></text>
+  <text x="1550" y="1687">Стенка</text>
+  <text x="1450" y="1854">Тренажёрный зал</text>
+</g>`;
+
+const BACKGROUND = surroundings + `
 <text class="m-zone" x="95" y="150">Корпус 1</text>
-<rect class="b-side" x="95" y="1055" width="920" height="16"/>
+
 <rect class="b-base" x="95" y="175" width="920" height="880"/>
 <rect class="f-pad" x="100" y="192" width="178" height="345"/>
 <rect class="f-floor" x="305" y="185" width="705" height="358"/>
@@ -64,7 +89,11 @@ const BACKGROUND = `
 <rect class="f-pad" x="378" y="944" width="212" height="76"/>
 <rect class="f-pad" x="660" y="938" width="352" height="114"/>
 <rect class="f-teal" x="668" y="978" width="76" height="50"/>
-<text class="m-small" x="706" y="1044">Настольный теннис</text>
+<path class="facility-lines" d="M679 987H733V1019H679Z M706 987V1019 M679 1003H733"/>
+<g class="facility-label">
+  <text x="747" y="966" textLength="150" lengthAdjust="spacingAndGlyphs">Настольный теннис</text>
+  <text x="787" y="1010" class="floor-number">1 этаж</text>
+</g>
 <rect class="b-wall" x="95" y="175" width="920" height="880"/>
 <text class="m-label" x="190" y="186">Падел</text>
 <text class="m-label" x="657" y="180">Падел</text>
@@ -72,31 +101,40 @@ const BACKGROUND = `
 <text class="m-label" x="657" y="575">Большой теннис</text>
 <text class="m-label" x="484" y="940">Одиночный падел, 2 этаж</text>
 <text class="m-label" x="920" y="934">Падел, 1 этаж</text>
-${parking(552, 1210)}
+
 <text class="m-zone" x="80" y="1335">Корпус 2</text>
-<rect class="b-side" x="80" y="1880" width="915" height="16"/>
-<rect class="b-base" x="80" y="1365" width="915" height="515"/>
+
+<path class="b-base" d="M80 1365H995V1812H873V1880H634V1910H440V1880H205V1812H80Z"/>
 <rect class="f-floor" x="85" y="1370" width="174" height="415"/>
 <rect class="f-floor" x="265" y="1370" width="726" height="358"/>
 <rect class="f-water" x="96" y="1556" width="150" height="218"/>
 <path d="M96 1556q9-12 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0" fill="none" style="stroke:var(--map-text-on-color)" stroke-width="3"/>
-<text class="m-small" x="171" y="1670" style="font-size:15px">Бассейн 25 м</text>
-<rect class="f-floor" x="345" y="1750" width="535" height="120"/>
-<text class="m-small" x="612" y="1815" style="font-size:15px">Тренажёрный зал, 3 этаж</text>
+<path class="f-floor" d="M390 1750H865V1870H345V1798H390Z"/>
 <rect class="f-teal" x="290" y="1798" width="50" height="72"/>
+<path class="facility-lines" d="M300 1806H330V1862H300Z M300 1834H330 M300 1818H330 M300 1850H330 M315 1818V1850"/>
 <rect class="f-pad" x="905" y="1742" width="84" height="62"/>
-<text class="m-small" x="947" y="1777">Стенка</text>
-<rect class="b-wall" x="80" y="1365" width="915" height="515"/>
+<g class="facility-label">
+  <text x="171" y="1660" fill="var(--court-num)">Бассейн 25 м<tspan class="floor-number" x="171" dy="28">1 этаж</tspan></text>
+  <text x="605" y="1806">Тренажёрный зал<tspan class="floor-number" x="605" dy="28">3 этаж</tspan></text>
+  <text x="321" y="1754" fill="var(--ink)">Мини-теннис<tspan class="floor-number" x="321" dy="26">у кафе · 2 этаж</tspan></text>
+  <text x="947" y="1781">Стенка</text>
+</g>
+<path class="b-wall" d="M80 1365H995V1812H873V1880H634V1910H440V1880H205V1812H80Z"/>
 <text class="m-label" x="628" y="1360">Большой теннис, грунт</text>
 <text class="m-label" x="169" y="1360">2 этаж</text>
-${parking(552, 1990)}
-<text class="m-zone" x="80" y="2050">Улица</text>
-<rect class="f-plaza" x="80" y="2066" width="940" height="478" rx="18"/>
-<rect class="b-side" x="398" y="2410" width="297" height="12"/>
+
+<rect class="outdoor-site" x="30" y="1980" width="106" height="188" rx="5"/>
+<path fill="var(--map-glazing)" d="M515 1906h42v8h-42ZM384 1051h60v8h-60Z"/>
+<g transform="translate(${outdoorShift.x} ${outdoorShift.y})">
+<rect x="365" y="2248" width="370" height="190" fill="var(--map-lot)"/>
+<path class="outdoor-site" d="M84 2251H373V2431H724V2251H1014V2539H84Z" stroke-linejoin="round"/>
 <rect class="b-base" x="398" y="2268" width="297" height="142"/>
 <rect class="b-base" x="488" y="2250" width="117" height="20"/>
 <rect class="b-wall" x="398" y="2268" width="297" height="142"/>
-<text class="m-label" x="546" y="2200">Открытые падел-корты</text>`;
+<path fill="var(--map-glazing)" d="M539 2248h42v8h-42Z"/>
+<text class="m-label" x="546" y="2345">Открытые падел-корты</text>
+</g>
+${facilityCallouts}`;
 
 /**
  * @param {object} o
@@ -107,24 +145,90 @@ ${parking(552, 1990)}
  * @param {(zone:string)=>void} o.onZone
  */
 export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, label, onZone }) {
-  svg.innerHTML = BACKGROUND + courts.map((c) => courtSvg(c, label(c))).join('');
+  courts = courts.map(onPlan);
+  svg.innerHTML = `<g class="site-plan">${BACKGROUND}<g class="signs"></g>${courts.map((c) => courtSvg(c, label(c))).join('')}</g>`;
+  const plan = svg.querySelector('.site-plan');
+  const markers = svg.querySelector('.signs');
+  stage.style.setProperty('--map-perspective', PERSPECTIVE + 'px');
   const els = {};
   svg.querySelectorAll('.court').forEach((g) => { els[g.dataset.id] = g; });
   const byId = Object.fromEntries(courts.map((c) => [c.id, c]));
 
   const V = { cx: 550, cy: 600, k: 0.6 };
-  let d3 = true;
+  let d3 = false;
   let zone = 'k1';
+  let framed = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cosT = () => (d3 ? Math.cos((TILT * Math.PI) / 180) : 1);
-  const kFit = (z) => { const b = ZONE_FRAMES[z]; return Math.min(stage.clientWidth / b.w, stage.clientHeight / b.h) * (d3 ? 0.92 : 0.96); };
-  const kMin = () => kFit('all') * 0.75;
-  const kMax = () => Math.max(4, kFit('k1') * 4);
-  const clampK = (k) => Math.min(kMax(), Math.max(kMin(), k));
+  const tiltRadians = (TILT * Math.PI) / 180;
+  const sinTilt = Math.sin(tiltRadians);
+  const cosTilt = Math.cos(tiltRadians);
+  // На телефоне нижнюю часть карты закрывают шторка и панель вкладок.
+  function overviewInsets() {
+    const top = stage.querySelector('.zones').offsetHeight + 14;
+    const bottom = innerWidth <= 820
+      ? 132 + document.querySelector('.tabbar').offsetHeight
+      : (stage.clientWidth >= 740 ? 12 : stage.querySelector('.legend').offsetHeight + 16);
+    return { top, bottom };
+  }
+
+  // Обратная проекция краёв кадра на плоскость карты. У наклонённой
+  // карты ближняя и дальняя границы находятся на разном расстоянии.
+  function planeY(y) {
+    if (!d3) return y;
+    return y / (cosTilt + y * sinTilt / PERSPECTIVE);
+  }
+
+  function pointerOnPlane(x, y) {
+    const rect = stage.getBoundingClientRect();
+    const py = planeY(y - rect.top - rect.height / 2);
+    const px = x - rect.left - rect.width / 2;
+    return { x: d3 ? px * (1 - py * sinTilt / PERSPECTIVE) : px, y: py };
+  }
+
+  function viewport(z) {
+    const b = ZONE_FRAMES[z];
+    const half = stage.clientHeight / 2;
+    const inset = z === 'all' ? overviewInsets() : { top: 0, bottom: 0 };
+    const top = planeY(inset.top - half);
+    const bottom = planeY(half - inset.bottom);
+    const margin = z === 'all' ? 0.995 : 0.94;
+    const width = stage.clientWidth * (d3 ? 0.93 : 1);
+    const k = Math.min(width / b.w, Math.max(100, bottom - top) / b.h) * margin;
+    return { k, top, bottom, offset: (top + bottom) / 2 };
+  }
+  const kFit = (z) => viewport(z).k;
+  // Видимая часть сцены меньше SVG: по краям плоскости есть запас
+  // под наклон, а снизу на телефоне карту закрывает панель.
+  function viewLimits() {
+    const { top, bottom, k } = viewport('all');
+    const halfWidth = stage.clientWidth / 2 * (d3 ? 1 - top * sinTilt / PERSPECTIVE : 1);
+    return { halfWidth, top, bottom, minZoom: k, maxZoom: Math.max(4, kFit('k1') * 4) };
+  }
+  let limits = viewLimits();
+  const clampK = (k) => Math.min(limits.maxZoom, Math.max(limits.minZoom, k));
+
+  // Оставляем над клубом место под короткий проезд. Когда вся карта
+  // умещается по одной оси, фиксируем эту ось на центре общего плана.
+  function constrainView() {
+    const { x, y, w, h } = ZONE_FRAMES.all;
+    const { halfWidth, top, bottom } = limits;
+    V.k = clampK(V.k);
+    const midX = x + w / 2;
+    const midY = y + h / 2 - (top + bottom) / (2 * V.k);
+    const travelX = Math.max(0, w / 2 - halfWidth / V.k);
+    const travelY = h / 2 - (bottom - top) / (2 * V.k);
+    const minY = midY - Math.max(0, travelY + 355);
+    const maxY = midY + Math.max(0, travelY + 100);
+    V.cx = Math.min(midX + travelX, Math.max(midX - travelX, V.cx));
+    V.cy = Math.min(maxY, Math.max(minY, V.cy));
+  }
 
   function render() {
     const pw = plane.offsetWidth, ph = plane.offsetHeight;
     if (!pw || !ph) return;
+    constrainView();
+    plan.classList.toggle('compact', V.k < 0.25);
+    plan.classList.toggle('show-numbers', V.k > 0.45);
     const vw = pw / V.k, vh = ph / V.k;
     svg.setAttribute('viewBox', `${V.cx - vw / 2} ${V.cy - vh / 2} ${vw} ${vh}`);
   }
@@ -143,9 +247,17 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
   }
 
   function fitZone(z, anim = true) {
+    cancelAnimationFrame(raf);
     zone = z;
-    const b = ZONE_FRAMES[z], k = clampK(kFit(z));
-    const cy = b.y + b.h / 2 + (d3 ? b.h * 0.04 : 0);
+    framed = true;
+    const overview = z === 'all';
+    plan.classList.toggle('overview', overview);
+    stage.classList.toggle('club-overview', overview);
+    limits = viewLimits();
+    markers.innerHTML = signs(overview);
+    const b = ZONE_FRAMES[z];
+    const { k, offset } = viewport(z);
+    const cy = b.y + b.h / 2 - offset / k;
     if (anim) animateTo(b.x + b.w / 2, cy, k); else { V.cx = b.x + b.w / 2; V.cy = cy; V.k = k; render(); }
     onZone(z);
   }
@@ -153,15 +265,20 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
   function focusCourt(id) {
     const c = byId[id];
     if (!c) return;
+    if (zone === 'all') fitZone(c.zone, false);
+    framed = false;
     const { x, y, w, h } = c.shape;
     const k = clampK(Math.max(V.k, kFit(c.zone) * 1.15));
     const mobile = innerWidth <= 820;
-    animateTo(x + w / 2, y + h / 2 + (mobile ? h * 0.9 + 90 / k : 0), k);
+    const centerY = y + h / 2;
+    animateTo(x + w / 2, centerY + (mobile ? h * 0.9 + 90 / k : 0), k);
   }
 
   function setTilt(on) {
     d3 = on;
+    stage.classList.toggle('is-3d', on);
     stage.style.setProperty('--tilt', on ? TILT + 'deg' : '0deg');
+    reframe();
   }
 
   // ---- ввод: перетаскивание, щипок, колесо, клавиатура ----
@@ -173,18 +290,32 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
     try { stage.setPointerCapture(e.pointerId); } catch (_) { /* старые браузеры */ }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) { moved = false; downCourt = e.target.closest('.court'); drag = { x: e.clientX, y: e.clientY }; }
-    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: V.k }; drag = null; moved = true; }
+    else if (ptrs.size === 2) {
+      cancelAnimationFrame(raf);
+      const [a, b] = [...ptrs.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: V.k };
+      drag = null; moved = true;
+    }
   });
   stage.addEventListener('pointermove', (e) => {
     if (ptrs.has(e.pointerId)) {
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && ptrs.size >= 2) {
         const [a, b] = [...ptrs.values()];
+        framed = false;
         V.k = clampK((pinch.k * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d); render();
       } else if (drag) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (!moved && Math.hypot(dx, dy) > 6) { moved = true; stage.classList.add('dragging'); tip.hidden = true; cancelAnimationFrame(raf); }
-        if (moved) { V.cx -= dx / V.k; V.cy -= dy / (V.k * cosT()); drag = { x: e.clientX, y: e.clientY }; render(); }
+        if (moved) {
+          framed = false;
+          const from = pointerOnPlane(drag.x, drag.y);
+          const to = pointerOnPlane(e.clientX, e.clientY);
+          V.cx += (from.x - to.x) / V.k;
+          V.cy += (from.y - to.y) / V.k;
+          drag = { x: e.clientX, y: e.clientY };
+          render();
+        }
       }
       return;
     }
@@ -206,13 +337,12 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
   stage.addEventListener('pointercancel', up);
   stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip.hidden = true; });
   stage.addEventListener('wheel', (e) => {
-    e.preventDefault(); cancelAnimationFrame(raf);
+    e.preventDefault(); cancelAnimationFrame(raf); framed = false;
     const nk = clampK(V.k * Math.exp(-e.deltaY * 0.0016));
-    if (!d3) {
-      const r = plane.getBoundingClientRect(), px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
-      const wx = V.cx + px / V.k, wy = V.cy + py / V.k;
-      V.k = nk; V.cx = wx - px / V.k; V.cy = wy - py / V.k;
-    } else V.k = nk;
+    const point = pointerOnPlane(e.clientX, e.clientY);
+    V.cx += point.x * (1 / V.k - 1 / nk);
+    V.cy += point.y * (1 / V.k - 1 / nk);
+    V.k = nk;
     render();
   }, { passive: false });
   svg.addEventListener('keydown', (e) => {
@@ -241,13 +371,22 @@ export function createMap({ svg, stage, plane, tip, courts, onSelect, tipHtml, l
     }
   }
 
-  new ResizeObserver(() => render()).observe(plane);
+  function reframe() {
+    if (framed) fitZone(zone, false);
+    else {
+      cancelAnimationFrame(raf);
+      limits = viewLimits();
+      render();
+    }
+  }
+
+  new ResizeObserver(reframe).observe(stage);
 
   return {
     paint,
     fitZone,
     focusCourt,
-    zoomBy: (f) => animateTo(V.cx, V.cy, clampK(V.k * f)),
+    zoomBy: (f) => { framed = false; animateTo(V.cx, V.cy, clampK(V.k * f)); },
     toggleTilt: () => { setTilt(!d3); return d3; },
     get zone() { return zone; },
     hideTip: () => { tip.hidden = true; },
