@@ -14,7 +14,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from .. import schedule
+from .. import accounts, schedule
 from ..db import Conn, connect
 from ..payments import PaymentError
 
@@ -178,13 +178,16 @@ def create_booking(body: BookingIn, request: Request, conn: Conn = Depends(get_c
     if s.demo_seed:
         schedule.seed_demo_day(conn, catalog, body.date)
 
+    # Вход для брони не обязателен. Если человек вошёл, бронь появится в «Моих бронях».
+    current = accounts.current_user(conn, request.cookies.get(accounts.SESSION_COOKIE))
     booking_id = secrets.token_urlsafe(12)
     code = "CF-" + str(int(hashlib.sha1(booking_id.encode()).hexdigest(), 16) % 9000 + 1000)
     amount = catalog.price(body.court_id, body.date, body.hour)
     try:
         conn.execute(
             "INSERT INTO bookings (id, code, court_id, date, hour, status, source, name, phone, email, "
-            "amount, hold_until, created_at) VALUES (%s, %s, %s, %s, %s, 'pending', 'web', %s, %s, %s, %s, %s, %s)",
+            "amount, hold_until, created_at, user_id) "
+            "VALUES (%s, %s, %s, %s, %s, 'pending', 'web', %s, %s, %s, %s, %s, %s, %s)",
             (
                 booking_id,
                 code,
@@ -197,6 +200,7 @@ def create_booking(body: BookingIn, request: Request, conn: Conn = Depends(get_c
                 amount,
                 schedule.hold_deadline(s.hold_minutes),
                 schedule.utcnow(),
+                current.user["id"] if current else None,
             ),
         )
     except psycopg.errors.UniqueViolation:
