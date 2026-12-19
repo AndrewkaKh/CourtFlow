@@ -24,7 +24,7 @@ def test_request_labels_and_logs(caplog):
 
     with caplog.at_level(logging.INFO, logger="courtflow.http"), TestClient(app) as client:
         for i in range(2):
-            assert client.get(f"/bookings/private-{i}?phone=999999").status_code == 200
+            assert client.get(f"/bookings/private-{i}?phone=leaked-phone").status_code == 200
         assert client.get("/private-path").status_code == 404
         assert client.get("/health").status_code == 200
 
@@ -38,7 +38,7 @@ def test_request_labels_and_logs(caplog):
     assert "/health" not in logs
     for output in (logs, generate_latest(registry).decode()):
         assert "private" not in output
-        assert "999999" not in output
+        assert "leaked" not in output
 
 
 def test_unhandled_error_is_counted(caplog):
@@ -69,7 +69,7 @@ def test_unknown_api_address_is_not_static(caplog):
         return []
 
     with caplog.at_level(logging.INFO, logger="courtflow.http"), TestClient(app) as client:
-        assert client.get("/api/private-nope?phone=999999").status_code == 404
+        assert client.get("/api/private-nope?phone=leaked-phone").status_code == 404
         assert client.post("/api/courts/private-id").status_code == 404
         assert client.get("/styles-private.css").status_code == 404
         assert client.get("/api/docs").status_code == 200
@@ -87,4 +87,4 @@ def test_unknown_api_address_is_not_static(caplog):
     assert "route=unknown status=404" in caplog.text
     for output in (caplog.text, generate_latest(registry).decode()):
         assert "private" not in output
-        assert "999999" not in output
+        assert "leaked" not in output
