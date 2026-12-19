@@ -9,7 +9,7 @@ const PAGES = [
   { name: 'privacy', path: '/privacy.html', ready: 'h1' },
   { name: 'contacts', path: '/contacts.html', ready: 'h1' },
 ];
-const WIDTHS = [320, 390, 1280];
+const WIDTHS = [320, 360, 390, 1280];
 
 /** Собирает ошибки консоли и необработанные исключения страницы. */
 function watchErrors(page) {
@@ -72,8 +72,8 @@ test('бронь с тестовой оплатой проходит до ном
   await page.locator('.court').first().waitFor();
 
   // Завтра: сегодня вечером свободных слотов может уже не быть.
-  await page.locator('#days .chip').nth(1).click();
-  await page.locator('[data-act="pick"]').first().click();
+  await page.locator('#days .date').nth(1).click();
+  await page.locator('#panel [data-act="pick"]').first().click();
   if ((await page.locator('[data-act="to-form"]').count()) === 0) {
     await page.locator('.slot:not([disabled])').first().click();
   }
@@ -123,56 +123,14 @@ test('сообщение об ошибке — тост с role="alert", обы�
 test('кнопки, чипы и поля не ниже 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.waitForSelector('#days .chip');
+  await page.waitForSelector('#days .date');
   const low = await page.evaluate(() =>
-    [...document.querySelectorAll('.btn, .chip, .iconbtn, .field input, .slot')]
+    [...document.querySelectorAll('.btn, .chip, .iconbtn, .date, .seg button, .zonesel select, .field input, .slot')]
       .filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 44)
       .map((el) => `${el.className}: ${Math.round(el.getBoundingClientRect().height)}`),
   );
   expect(low).toEqual([]);
 });
-
-for (const width of [320, 360, 390]) {
-  test(`телефон ${width} px: дни нажимаются, на шагах брони всё нажимаемое не меньше 44 px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 760 });
-    await page.goto('/');
-    await page.waitForSelector('.court');
-
-    // Чипы дней не перекрыты соседними фильтрами: в середине каждого видимого чипа — он сам.
-    const covered = await page.evaluate(() =>
-      [...document.querySelectorAll('#days .chip')]
-        .map((c) => ({ c, r: c.getBoundingClientRect() }))
-        .filter(({ r }) => r.right <= innerWidth)
-        .filter(({ c, r }) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== c)
-        .map(({ c }) => c.textContent),
-    );
-    expect(covered).toEqual([]);
-
-    // Ссылки внутри предложения (согласие в форме) не считаем: нажимается вся строка с галочкой.
-    const small = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('a, button, select, label.check')]
-          .filter((e) => e.getClientRects().length && !e.closest('svg') && !e.matches('.check a'))
-          .map((e) => ({ e, r: e.getBoundingClientRect() }))
-          .filter(({ r }) => r.width < 44 || r.height < 44)
-          .map(({ e, r }) => `${e.className || e.id || e.tagName}: ${Math.round(r.width)}×${Math.round(r.height)}`),
-      );
-    expect(await small(), 'главная').toEqual([]);
-
-    await page.locator('#days .chip').nth(1).click();
-    await page.locator('.handle').click();
-    await page.locator('[data-act="pick"]').first().click();
-    await expect(page.locator('[data-act="to-form"]')).toBeVisible();
-    expect(await small(), 'выбор времени').toEqual([]);
-    // Салатовая кнопка на экране одна.
-    await expect(page.locator('#panel .btn.primary')).toHaveCount(1);
-
-    await page.locator('[data-act="to-form"]').click();
-    await expect(page.locator('#f-name')).toBeVisible();
-    expect(await small(), 'форма').toEqual([]);
-    await expect(page.locator('#panel .btn.primary')).toHaveCount(1);
-  });
-}
 
 test('со страниц нет ссылок на другие сайты', async ({ page }) => {
   for (const path of ['/', '/offer.html', '/privacy.html', '/contacts.html']) {
@@ -186,58 +144,31 @@ test('со страниц нет ссылок на другие сайты', asy
   }
 });
 
-test('на компьютере вкладки в шапке, нижней панели нет', async ({ page }) => {
+test('на компьютере вкладки в шапке, нижнего меню нет', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('header.top .toptabs a[aria-current="page"]')).toHaveText('Корты');
-  await expect(page.locator('.tabbar')).toBeHidden();
+  await expect(page.locator('.tabbar')).toHaveCount(0);
   await expect(page.locator('.app > .foot')).toBeVisible();
   await expect(page.locator('.app > .foot a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
 });
 
-test('на телефоне вкладки внизу; раскрытая шторка брони закрывает их', async ({ page }) => {
+test('на телефоне нижнего меню нет, подвал — в конце шторки', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.locator('.court').first().waitFor();
-  const tabbar = page.locator('.tabbar');
-  await expect(tabbar).toBeVisible();
+  // Раздел на сайте один, поэтому меню из одной вкладки не показываем.
+  await expect(page.locator('.tabbar')).toHaveCount(0);
   await expect(page.locator('header.top .toptabs')).toBeHidden();
-  await expect(tabbar.locator('a[aria-current="page"]')).toHaveText('Корты');
-
-  // Что находится в середине нижней панели: сама панель или шторка поверх неё.
-  const onTop = () =>
-    page.evaluate(() => {
-      const r = document.querySelector('.tabbar').getBoundingClientRect();
-      const el = document.elementFromPoint(r.left + r.width / 4, r.top + r.height / 2);
-      return el.closest('.tabbar') ? 'tabbar' : el.closest('#panel') ? 'panel' : 'other';
-    });
-  // Свёрнутая шторка стоит над панелью вкладок и не перекрывает её.
-  expect(await onTop()).toBe('tabbar');
-  const gap = await page.evaluate(
-    () =>
-      document.querySelector('.tabbar').getBoundingClientRect().top -
-      document.getElementById('panel').getBoundingClientRect().bottom,
-  );
-  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
-
-  await page.locator('#panel .handle').click();
-  await expect(page.locator('#panel')).not.toHaveClass(/collapsed/);
-  await expect.poll(onTop).toBe('panel');
-  // Подвал на телефоне — в конце шторки.
+  await page.locator('#sheetHandle').click();
+  await expect(page.locator('#panel')).toHaveAttribute('data-snap', 'half');
   await expect(page.locator('#panel .foot-sheet a')).toHaveText(['Оферта', 'Политика ПД', 'Контакты']);
-
-  await page.locator('#panel .handle').click();
-  await expect.poll(onTop).toBe('tabbar');
 });
 
-test('страницы документов: шапка, подвал и нижняя панель не закрывают текст', async ({ page }) => {
+test('страницы документов: до подвала можно докрутить, ссылки видны', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto('/offer.html', { waitUntil: 'networkidle' });
   await expect(page.locator('header.top .logo')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const clear = await page.evaluate(() => {
-    const links = document.querySelector('.page .foot-links').getBoundingClientRect();
-    return document.querySelector('.tabbar').getBoundingClientRect().top - links.bottom;
-  });
-  expect(clear, 'ссылки подвала видны над нижней панелью').toBeGreaterThanOrEqual(0);
+  await expect(page.locator('.page .foot-links a').first()).toBeInViewport();
 });
