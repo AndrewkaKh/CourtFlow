@@ -37,7 +37,7 @@ jobs:
       DATABASE_URL: postgresql://courtflow:ci-only@127.0.0.1:5432/courtflow_test
       TEST_DATABASE_URL: postgresql://courtflow:ci-only@127.0.0.1:5432/courtflow_test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -64,7 +64,7 @@ jobs:
     name: Фронтенд — линтер, форматирование
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -82,7 +82,7 @@ jobs:
     name: Смоук — сайт в браузере
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Запуск сайта
         run: docker compose up -d --build --wait
       - uses: actions/setup-node@v5
@@ -114,7 +114,7 @@ jobs:
     name: Docker-образ собирается
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -128,7 +128,7 @@ jobs:
     name: Секретов в коммитах нет
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -141,7 +141,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Conventional Commits
